@@ -378,7 +378,8 @@ function drawBase() {
     if (s.rail) {
       const r = (s.on && dim ? 3.2 : 2.4) + Math.max(0, z) * 0.5;
       g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = BG; g.fill();
-      g.lineWidth = s.on && dim ? 1.6 : 1.2; g.strokeStyle = hexA('#d9dfea', 0.85 * a); g.stroke(); s.vis = true;
+      const cc = [...new Set((dim && lineSel ? s.routes.filter((q) => lineSel.set.has(q)) : s.routes).map((q) => routes[q].c))];
+      g.lineWidth = s.on && dim ? 1.6 : 1.2; g.strokeStyle = hexA(cc.length === 1 ? '#' + cc[0] : '#d9dfea', 0.85 * a); g.stroke(); s.vis = true;
     } else if (s.sub) {
       const r = (s.on && dim ? 2.9 : 2.0) + Math.max(0, z) * 0.4, col = s.routes.length > 1 ? '#dbe3ee' : GROUPS[s.g].c;
       g.beginPath(); g.arc(x, y, s.routes.length > 1 ? r + 0.6 : r, 0, 7); g.fillStyle = BG; g.fill(); g.lineWidth = s.routes.length > 1 ? 1.4 : 1.1; g.strokeStyle = hexA(col, 0.85 * a); g.stroke(); s.vis = true;

@@ -260,7 +260,7 @@ function draw(){
     const r=(s.hub?4.2:2.8)+Math.min(2,Math.log2(Math.max(1,z))*.5);
     ctx.globalAlpha=on?1:.25;
     ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=C.bg;ctx.fill();
-    ctx.lineWidth=i===hover||i===sel?2.4:1.4;const cc=[...new Set((focus.size?s.rs.filter(q=>focus.has(q)):s.rs).map(q=>routes[q].col))];ctx.strokeStyle=i===hover||i===sel?C.fg:cc.length===1?cc[0]:C.muted;ctx.stroke();
+    ctx.lineWidth=i===hover||i===sel?2.4:1.4;const cc=s.rs.length===1?[routes[s.rs[0]].col]:[];ctx.strokeStyle=i===hover||i===sel?C.fg:cc.length===1?cc[0]:C.muted;ctx.stroke();
     if(on)labQ.push({s,i,x,y,r,force:i===hover||i===sel,rank:(s.hub?20:0)+(s.rs?s.rs.length:1)});
   });
   { /* names: progressive by zoom (hubs first, every stop when zoomed in), size grows with zoom, positions avoid other names and dots */

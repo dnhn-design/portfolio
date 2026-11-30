@@ -268,7 +268,7 @@ function applySel(){
       if(f===1)c='c1';else if(f===2)c='c2';else if(f===4){c=(m&8)?'c3':(m&16)?'c4':(m&32)?'c5':(m&64)?'c6':'c3'}else if(f===8){c=(m&0x100)?'c8':NJSEG.has(k)?'c7n':'c7'}else if(f===16){c=(m&0x400)?'c10':'c9'}else c='cn'}
     g.path.setAttribute('class','seg '+c);if(g.over)g.over.setAttribute('class','seg '+(c==='c7n'?'c7':c))}
   S.forEach(s=>{s.vis=!!(s.mask&vis)&&hOn(s);s.g.classList.toggle('off',!s.vis);
-    const rb=[];for(let r=1;r<=10;r++)if(s.mask&vis&(1<<r))rb.push(r);   // a stop served by one line takes that line's colour; a shared stop stays neutral
+    const rb=[];for(let r=s.bus?9:1;r<=(s.bus?10:8);r++)if(s.mask&(1<<r))rb.push(r);   // a stop on one line takes that line's colour; a stop on several lines stays neutral
     if(rb.length===1)s.g.style.setProperty('--sc','var(--c'+rb[0]+')');else s.g.style.removeProperty('--sc')});
   document.querySelectorAll('.ln').forEach(b=>{const on=+b.dataset.l===sel;b.classList.toggle('sel',on);b.classList.toggle('act',on);b.classList.toggle('off',sel!==null&&!on)});$('#fall').classList.toggle('on',sel===null);
   $('#bar').classList.toggle('has',sel!==null);$('#app').classList.toggle('nhsel',sel===3);

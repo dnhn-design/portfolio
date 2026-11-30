@@ -431,7 +431,7 @@ function drawBase() {
     const gc = C(GROUPS[s.g].c);
     if (s.g === GT || s.g === GINC) {
       const r = (s.on && dim ? 3.2 : 2.3) + Math.max(0, z) * 0.5 + (s.g === GINC ? 0.8 : 0);
-      const cc = s.g === GT ? [...new Set((dim && lineSel ? s.routes.filter((q) => lineSel.set.has(q)) : s.routes).map((q) => routes[q].c))] : [];   // T stations in their line's colour
+      const cc = s.g === GT && s.routes.length === 1 ? [routes[s.routes[0]].c] : [];   // T stations in their line's colour
       g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = TH.bg; g.fill(); g.lineWidth = s.on && dim ? 1.6 : 1.2; g.strokeStyle = hexA(cc.length === 1 ? C(cc[0]) : gc, (s.on && dim ? 1 : 0.8) * a); g.stroke(); s.vis = true;
     } else if (!s.dense) {
       const r = (s.on && dim ? 2.8 : 1.8) + Math.max(0, z) * 0.4;

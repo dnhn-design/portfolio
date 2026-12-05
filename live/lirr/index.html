@@ -69,7 +69,7 @@
     <div id="zoomc"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="zfit" aria-label="Reset view">&#8962;</button></div>
     <div id="legend">
       <button id="keytog" aria-label="Show or hide the legend"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 8l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <div id="keybody"><div class="k-row"><span class="emph-l">Focus</span><div class="emph"><button id="fall" class="on">All</button></div></div><div class="k-lines" id="chips"></div></div>
+      <div id="keybody"><div class="k-row"><span class="emph-l">Focus</span><div class="emph"><button id="fall" class="on">All</button><button id="fcity">City Zone</button><button id="fair">AirTrain</button></div></div><div class="k-lines" id="chips"></div></div>
     </div>
     <div id="tip"></div>
   </div>
@@ -107,7 +107,10 @@ const days=D.trips.map(list=>{
   const trips=list.map(([r,sh,h,st])=>{
     const stp=st.map(x=>({s:x[0],a:x[1],d:x[2],arc:x[3]*1e-5}));
     stops_mark(stp,r);
-    return {r,sh,h,st:stp,t0:stp[0].d,t1:stp[stp.length-1].a};
+    const has=new Set(stp.map(p=>p.s));let z=0;   // city-terminal zone bits: a trip counts when it serves that terminal and Jamaica, whatever branch it continues on
+    if(has.has(0)){if(has.has(22)||has.has(21))z|=1;if(has.has(45))z|=2;if(has.has(18))z|=4;if(has.has(44))z|=8;}
+    if(has.has(44)&&has.has(40))z|=16;
+    return {r,sh,h,st:stp,t0:stp[0].d,t1:stp[stp.length-1].a,z};
   });
   const dep=stops.map(()=>[]);
   trips.forEach(tr=>tr.st.forEach((p,i)=>dep[p.s].push([p.d,tr.r,tr.h,i===tr.st.length-1])));
@@ -116,13 +119,16 @@ const days=D.trips.map(list=>{
   trips.forEach(tr=>{for(let m=Math.max(0,Math.ceil(tr.t0-.5));m+.5<=tr.t1&&m<TMAX;m++)hist[m]++;});
   return {trips,dep,hist,max:Math.max(...hist)};
 });
+const ZN=[['LIC\u2013Jamaica','#8E6BD9'],['GCM\u2013Jamaica','#E4572E'],['Penn\u2013Jamaica','#00A6A6'],['Atlantic Term.\u2013Jamaica','#F2A900'],['Atlantic Branch','#2E86DE']], ZALL=31, AIR=[12,13,14], isAir=i=>AIR.includes(i);
+const shapeZ=new Int32Array(shapes.length), stopZ=new Int32Array(stops.length), zc=new Array(ZN.length).fill(0);
+days.forEach(d=>d.trips.forEach(T=>{if(!T.z)return;shapeZ[T.sh]|=T.z;T.st.forEach(p=>{stopZ[p.s]|=T.z;});}));
 function stops_mark(stp,r){stp.forEach(p=>stops[p.s].rs.add(r));}
 stops.forEach(s=>{s.rs=[...s.rs].sort((a,b)=>a-b);s.hub=s.rs.length>=4;});
 
 /* ---------- state ---------- */
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEEDS=[1, 10, 100, 300, 600];
-let day=0, t=__nowSec('America/New_York')/60, playing=!reduce, spd=0, focus=new Set(), hover=-1, sel=-1, selRoute=-1, panelOpen=true, selTrain=-1, panelDirty=true, lastPanel=0, lastOpen=false, hits=[];
+let day=0, t=__nowSec('America/New_York')/60, playing=!reduce, spd=0, focus=new Set(), mode='all', zsel=-1, zmask=0, hover=-1, sel=-1, selRoute=-1, panelOpen=true, selTrain=-1, panelDirty=true, lastPanel=0, lastOpen=false, hits=[];
 let W=0,H=0,dpr=1, view={vx:0,vy:0,s:1}, fit=1, dirty=true, counts=new Array(routes.length).fill(0);
 let C={};
 function readTheme(){
@@ -135,14 +141,39 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readTheme);
 new MutationObserver(readTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
 /* ---------- chips / controls ---------- */
-const chipEls=routes.map((r,i)=>{
-  const b=document.createElement('button');
-  b.className='kb';b.style.setProperty('--c',r.col);b.innerHTML='<i></i>'+r.name;b.setAttribute('aria-pressed','false');
-  b.onclick=()=>setSelRoute(selRoute===i?-1:i);
-  b.onmouseenter=()=>{b.title=counts[i]+' running';};
-  $('chips').appendChild(b);return b;
-});
-function syncChips(){$('fall').classList.toggle('on',selRoute<0);chipEls.forEach((b,i)=>{b.classList.toggle('off',focus.size>0&&!focus.has(i));b.classList.toggle('act',focus.has(i));b.setAttribute('aria-pressed',focus.has(i)?'true':'false');});}
+let chipEls=[], zEls=[];
+function buildChips(){
+  const box=$('chips');box.innerHTML='';chipEls=[];zEls=[];
+  if(mode==='city'){
+    ZN.forEach(([nm,col],z)=>{
+      const b=document.createElement('button');
+      b.className='kb';b.style.setProperty('--c',col);b.innerHTML='<i></i>'+nm;b.setAttribute('aria-pressed','false');
+      b.onclick=()=>setMode('city',zsel===z?-1:z);
+      b.onmouseenter=()=>{b.title=zc[z]+' running';};
+      box.appendChild(b);zEls[z]=b;
+    });
+    return;
+  }
+  routes.forEach((r,i)=>{
+    if(isAir(i)!==(mode==='air'))return;
+    const b=document.createElement('button');
+    b.className='kb';b.style.setProperty('--c',r.col);b.innerHTML='<i></i>'+r.name;b.setAttribute('aria-pressed','false');
+    b.onclick=()=>setSelRoute(selRoute===i?-1:i);
+    b.onmouseenter=()=>{b.title=counts[i]+' running';};
+    box.appendChild(b);chipEls[i]=b;
+  });
+}
+function syncChips(){
+  [['all','fall'],['city','fcity'],['air','fair']].forEach(([m,id])=>{$(id).classList.toggle('on',mode===m);$(id).setAttribute('aria-pressed',String(mode===m));});
+  chipEls.forEach((b,i)=>{if(!b)return;b.classList.toggle('off',selRoute>=0&&selRoute!==i);b.classList.toggle('act',selRoute===i);b.setAttribute('aria-pressed',selRoute===i?'true':'false');});
+  zEls.forEach((b,z)=>{b.classList.toggle('off',zsel>=0&&zsel!==z);b.classList.toggle('act',zsel===z);b.setAttribute('aria-pressed',zsel===z?'true':'false');});
+}
+function setMode(m,z){
+  mode=m;selRoute=-1;focus.clear();zsel=-1;zmask=0;
+  if(m==='air')AIR.forEach(i=>focus.add(i));
+  if(m==='city'){zsel=z==null?-1:z;zmask=zsel>=0?1<<zsel:ZALL;}
+  selTrain=-1;clearRows();buildChips();syncChips();syncPanel();dirty=true;frame();
+}
 const ico={play:'<svg viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg>',pause:'<svg viewBox="0 0 14 14"><path d="M2.5 1.5h3.2v11H2.5zM8.3 1.5h3.2v11H8.3z"/></svg>'};
 function syncPlay(){$('play').innerHTML=playing?ico.pause:ico.play;$('play').setAttribute('aria-label',playing?'Pause':'Play');}
 $('play').onclick=()=>{playing=!playing;syncPlay();last=0;dirty=true;frame();};
@@ -235,6 +266,9 @@ function trainPos(tr,tm){
   return [sh.wx[lo]+(sh.wx[hi]-sh.wx[lo])*f, sh.wy[lo]+(sh.wy[hi]-sh.wy[lo])*f];
 }
 const lit=r=>focus.size===0||focus.has(r);
+const litS=si=>zmask?!!(shapeZ[si]&zmask):lit(shapes[si].r);
+const litT=T=>zmask?!!(T.z&zmask):lit(T.r);
+const litP=i=>zmask?!!(stopZ[i]&zmask):(focus.size===0||stops[i].rs.some(r=>focus.has(r)));
 function draw(){
   ctx.clearRect(0,0,W,H);
   if(window.Basemap)Basemap.draw(ctx,(lo,la)=>sx(lo*K),(lo,la)=>sy(la),{z:view.s/fit});   // county / coast / highway base layer
@@ -242,8 +276,8 @@ function draw(){
   const z=view.s/fit;
   // lines: dim first, lit on top
   for(const pass of [0,1]){
-    shapes.forEach(s=>{
-      if(lit(s.r)!==(pass===1))return;
+    shapes.forEach((s,si)=>{
+      if(litS(si)!==(pass===1))return;
       ctx.beginPath();
       for(let i=0;i<s.n;i++){const x=sx(s.wx[i]),y=sy(s.wy[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
       ctx.strokeStyle=routes[s.r].col;ctx.globalAlpha=pass?0.85:0.14;ctx.lineWidth=pass?2.4:1.8;ctx.stroke();
@@ -256,7 +290,7 @@ function draw(){
   stops.forEach((s,i)=>{
     const x=sx(s.wx),y=sy(s.wy);
     if(x<-20||x>W+20||y<-20||y>H+20)return;
-    const on=focus.size===0||s.rs.some(r=>focus.has(r));
+    const on=litP(i);
     const r=(s.hub?4.2:2.8)+Math.min(2,Math.log2(Math.max(1,z))*.5);
     ctx.globalAlpha=on?1:.25;
     ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=C.bg;ctx.fill();
@@ -264,7 +298,7 @@ function draw(){
     if(on)labQ.push({s,i,x,y,r,force:i===hover||i===sel,rank:(s.hub?20:0)+(s.rs?s.rs.length:1)});
   });
   { /* names: progressive by zoom (hubs first, every stop when zoomed in), size grows with zoom, positions avoid other names and dots */
-    const zz=Labels.lvl(Math.log2(Math.max(.01,z)),!!focus.size),px=Labels.px(zz);
+    const zz=Labels.lvl(Math.log2(Math.max(.01,z)),!!(focus.size||zmask)),px=Labels.px(zz);
     labQ.sort((a,b)=>(b.force-a.force)||(b.rank-a.rank));
     const keepN=Math.ceil(labQ.length*Labels.frac(zz)),boxes=[];
     ctx.font='400 '+px+'px '+getComputedStyle(document.body).fontFamily;ctx.lineJoin='round';
@@ -284,7 +318,7 @@ function draw(){
   }
   ctx.globalAlpha=1;
   // trains
-  counts.fill(0);hits=[];
+  counts.fill(0);zc.fill(0);hits=[];
   const tr=days[day].trips, rad=3.6+Math.min(2.4,Math.log2(Math.max(1,z))*.6), dim=selTrain>=0?.3:1;
   const trail=(T,x,y,steps,step,al,w)=>{
     if(/AirTrain/.test(routes[T.r].name)){steps=3;step=0.0083;w=Math.min(w,rad*1.1);}   // AirTrain is two or three cars: just a hint of tail (~6 m), thin like the train itself
@@ -295,8 +329,8 @@ function draw(){
   for(let k=0;k<tr.length;k++){
     const T=tr[k];
     if(t<T.t0||t>T.t1)continue;
-    counts[T.r]++;
-    if(!lit(T.r))continue;
+    counts[T.r]++;if(T.z)for(let b=0;b<ZN.length;b++)if(T.z&(1<<b))zc[b]++;
+    if(!litT(T))continue;
     const p=trainPos(T,t);if(!p)continue;
     const x=sx(p[0]),y=sy(p[1]);
     if(x<-30||x>W+30||y<-30||y>H+30)continue;
@@ -347,7 +381,7 @@ let lastPt={x:0,y:0}, drag=null;
 function nearest(x,y){
   let b=-1,bd=14*14;
   stops.forEach((s,i)=>{
-    if(focus.size&&!s.rs.some(r=>focus.has(r)))return;
+    if(!litP(i))return;
     const dx=sx(s.wx)-x,dy=sy(s.wy)-y,d=dx*dx+dy*dy;if(d<bd){bd=d;b=i;}
   });
   return b;
@@ -438,17 +472,24 @@ function pickTrain(x,y){
 }
 function clearRows(){rowEls.clear();plist.innerHTML='';}
 function setSelRoute(i){
+  if(mode==='city')return;   // inside the terminal zone the sub-route chips drive the filter, not single routes
+  if(i<0&&mode==='air'){setMode('air');return;}
+  const m=i>=0?(isAir(i)?'air':'all'):mode;
+  if(m!==mode){mode=m;buildChips();}
   selRoute=i;focus.clear();if(i>=0)focus.add(i);
   selTrain=-1;clearRows();
   syncChips();syncPanel();dirty=true;frame();
 }
 function syncPanel(){
-  const r=selRoute>=0?routes[selRoute]:null;
-  $('selchip').hidden=!r;
-  if(r){$('selbar').style.background=r.col;$('pname').textContent=r.name;}
+  let nm='',col='';
+  if(selRoute>=0){nm=routes[selRoute].name;col=routes[selRoute].col;}
+  else if(mode==='city'){nm=zsel>=0?ZN[zsel][0]:'City Terminal zone';col=zsel>=0?ZN[zsel][1]:routes[9].col;}
+  else if(mode==='air'){nm='AirTrain';col=routes[12].col;}
+  $('selchip').hidden=!nm;
+  if(nm){$('selbar').style.background=col;$('pname').textContent=nm;}
   panelDirty=true;dirty=true;frame();
 }
-$('pclose').onclick=()=>setSelRoute(-1);
+$('pclose').onclick=()=>{if(selRoute>=0)setSelRoute(-1);else if(zsel>=0)setMode('city',-1);else setMode('all');};
 addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
   if(selTrain>=0){selectTrain(-1);e.preventDefault();}else if(selRoute>=0){setSelRoute(-1);e.preventDefault();}   // handled here, so the page does not also close the map
@@ -508,10 +549,10 @@ function updateRow(el,k){
 }
 function renderPanel(){
   const trips=days[day].trips, act=[];
-  for(let k=0;k<trips.length;k++){const T=trips[k];if((selRoute<0||T.r===selRoute)&&t>=T.t0&&t<=T.t1)act.push(k);}
+  for(let k=0;k<trips.length;k++){const T=trips[k];if(litT(T)&&t>=T.t0&&t<=T.t1)act.push(k);}
   act.sort((a,b)=>trips[a].t0-trips[b].t0||a-b);
   let ids=act;
-  if(selTrain>=0&&(selRoute<0||trips[selTrain].r===selRoute)&&!act.includes(selTrain))ids=[selTrain,...act];
+  if(selTrain>=0&&litT(trips[selTrain])&&!act.includes(selTrain))ids=[selTrain,...act];
   $('pcount').textContent=act.length;
   $('pempty').hidden=ids.length>0;
   const keep=new Set(ids);
@@ -528,12 +569,12 @@ function renderPanel(){
 
 function zoomBy(f){view.s=Math.max(fit*.8,Math.min(fit*60,view.s*f));hover=-1;sel=-1;hideTip();dirty=true;frame();}
 $('zin').onclick=()=>zoomBy(1.5);$('zout').onclick=()=>zoomBy(1/1.5);$('zfit').onclick=()=>{fitView();hideTip();dirty=true;frame();};
-$('fall').onclick=()=>setSelRoute(-1);
+$('fall').onclick=()=>setMode('all');$('fcity').onclick=()=>setMode('city');$('fair').onclick=()=>setMode('air');
 $('keytog').onclick=()=>$('legend').classList.toggle('min');
 if(matchMedia('(max-width:820px)').matches)$('legend').classList.add('min');
 new ResizeObserver(()=>{resize();frame();}).observe($('stage'));
 addEventListener('resize',()=>{resize();frame();});
-syncPlay();syncSpeed();syncDays();syncChips();resize();frame();
+syncPlay();syncSpeed();syncDays();buildChips();syncChips();resize();frame();
 })();
 </script>
 

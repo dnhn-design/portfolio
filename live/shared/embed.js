@@ -197,3 +197,41 @@ window.__bus = (function () {
   };
   return api;
 })();
+
+/* Focus key: it never changes size when you switch focus. The key box keeps the largest width and height it has had (so it can be a little
+   oversized for a smaller focus, but nothing around it shifts), and the focus buttons never wrap. */
+(function () {
+  const css = document.createElement('style');
+  css.textContent = '#legend .emph{flex-wrap:nowrap!important}#legend .emph button{white-space:nowrap}';
+  document.head.appendChild(css);
+  let w = 0, h = 0, raf = 0, last = null;
+  function lock() {
+    raf = 0;
+    const lg = document.getElementById('legend'); if (!lg) return;
+    const kb = document.getElementById('keybody') || lg;
+    if (kb !== last) { last = kb; kb.style.minWidth = w ? w + 'px' : ''; kb.style.minHeight = h ? h + 'px' : ''; }
+    if (!kb.offsetWidth || !kb.offsetHeight) return;          // key is collapsed
+    const nw = kb.offsetWidth, nh = kb.offsetHeight;
+    if (nw > w) { w = nw; kb.style.minWidth = w + 'px'; }
+    if (nh > h) { h = nh; kb.style.minHeight = h + 'px'; }
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(lock); };
+  const start = () => {
+    const lg = document.getElementById('legend'); if (!lg) return;
+    new MutationObserver(kick).observe(lg, { childList: true, subtree: true });
+    window.addEventListener('resize', () => { w = h = 0; last = null; const kb = document.getElementById('keybody'); if (kb) { kb.style.minWidth = kb.style.minHeight = ''; } kick(); });
+    kick(); setTimeout(kick, 600);
+    window.addEventListener('load', () => setTimeout(prime, 50));
+  };
+  /* visit every focus once, out of sight, so the key already has the size of the largest one before anyone clicks */
+  function prime() {
+    const lg = document.getElementById('legend'); if (!lg || !lg.querySelector('.emph')) return;
+    const all = () => [...lg.querySelectorAll('.emph button')], n = all().length; if (n < 2) return;
+    const cur = Math.max(0, all().findIndex((b) => b.classList.contains('on'))), wasMin = lg.classList.contains('min');
+    lg.style.visibility = 'hidden'; lg.classList.remove('min');
+    try { for (let i = 0; i < n; i++) { const b = all()[i]; if (b) b.click(); lock(); } const c = all()[cur]; if (c) c.click(); lock(); } catch (e) { /* keep whatever was measured */ }
+    if (wasMin) lg.classList.add('min'); lg.style.visibility = '';
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

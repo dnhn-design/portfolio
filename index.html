@@ -197,6 +197,10 @@ body.live-done #mapwrap{visibility:hidden}
 .b-home{display:inline-flex;align-items:center;gap:9px}
 .b-logo{width:24px;height:24px;border-radius:2px;display:block}
 .b-txt{position:relative;top:0;line-height:1}
+.hl{display:flex;align-items:center;min-width:0;gap:16px}
+.hl .brand{white-space:nowrap;flex:none}
+.b-city{display:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;letter-spacing:-.01em;color:var(--muted);opacity:0;transition:opacity .4s ease .25s}
+body.live .b-city{display:block;opacity:1}
 .b-back{display:none}
 body.live .b-home{display:none!important}
 body.live .b-back{display:inline}
@@ -231,7 +235,7 @@ body.live #fc{opacity:0;visibility:hidden;pointer-events:none}
 <div id="splash" role="button" tabindex="0" aria-label="Explore the Transit systems of the US. Click anywhere to dive in."><p class="s1">Explore the Transit systems of the US</p><p class="s2">Click anywhere to dive in</p></div>
 <script>(function(){var sp=document.getElementById('splash'),done=false;function go(){if(done)return;done=true;sp.classList.add('out');window.__splashGo&&window.__splashGo();setTimeout(function(){document.documentElement.classList.remove('splash')},1500)}sp.addEventListener('click',go);sp.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}});sp.focus&&sp.focus()})();</script>
 <header>
-  <a class="brand" href="./"><span class="b-home"><img class="b-logo" src="icon.png" alt="" width="24" height="24"><span class="b-txt">Transit-pedia</span></span><span class="b-back">&larr; Back to Main</span></a>
+  <div class="hl"><a class="brand" href="./"><span class="b-home"><img class="b-logo" src="icon.png" alt="" width="24" height="24"><span class="b-txt">Transit-pedia</span></span><span class="b-back">&larr; Back to Main</span></a><span class="b-city" id="bCity" aria-live="polite"></span></div>
   <div class="tools">
     <button type="button" class="icon" id="aboutBtn" aria-label="About Transit-pedia" aria-expanded="false" aria-controls="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8"/><path d="M12 17h.01"/></svg></button>
     <button type="button" class="icon" id="sbBtn" aria-label="Show or hide the list of live maps" aria-expanded="false" aria-controls="sb"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
@@ -477,9 +481,11 @@ function go(e,slug){                      // plain clicks open in-page; modified
   if(e.metaKey||e.ctrlKey||e.shiftKey||e.button===1) return;
   e.preventDefault(); hideTip(); const m=LIVEMETA[slug]; openLive(slug,m.pt,m.ret);
 }
+const CITY_OF={'nyc-subway':'New York City','midtown-bus':'New York City','nj-transit':'New Jersey','metro-north':'Hudson Valley','lirr':'Long Island','nice-bus':'Nassau County','ct-rail':'Connecticut',amtrak:'United States'};
 function openLive(slug,pt,ret,instant){
   if(live) return;
   live={slug,ret};
+  $('#bCity').textContent=CITY_OF[slug]||(ret&&ret.name)||LIVEMETA[slug].n;
   const body=document.body; body.classList.add('live','fan');
   hideCard(); menu.hidden=true; hideTip(); kids.classList.add('away');
   try{ history[instant?'replaceState':'pushState']({live:slug},'','#'+slug); }catch(e){}

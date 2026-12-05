@@ -290,10 +290,11 @@ function draw(){
       ctx.strokeStyle=routes[s.r].col;ctx.globalAlpha=pass?0.85:0.14;ctx.lineWidth=pass?2.4:1.8;ctx.stroke();
     });
   }
-  if(zmask){   // city zone: the stretch from each terminal to Jamaica is one neutral gray, branches keep their colors beyond Jamaica
+  const gmask=zmask||(mode==='all'&&selRoute<0?ZALL:0);   // gray trunk in the City Zone and on All; a selected branch keeps its own color
+  if(gmask){   // city zone: the stretch from each terminal to Jamaica is one neutral gray, branches keep their colors beyond Jamaica
     ctx.strokeStyle='#8A93A3';ctx.globalAlpha=.95;ctx.lineWidth=3;
     shapes.forEach((sh,si)=>{
-      let lo=1e18,hi=-1e18;for(const b in shapeG[si])if(zmask&b){lo=Math.min(lo,shapeG[si][b][0]);hi=Math.max(hi,shapeG[si][b][1]);}
+      let lo=1e18,hi=-1e18;for(const b in shapeG[si])if(gmask&b){lo=Math.min(lo,shapeG[si][b][0]);hi=Math.max(hi,shapeG[si][b][1]);}
       if(hi<lo)return;
       ctx.beginPath();let on=false;
       for(let i=0;i<sh.n;i++){if(sh.cum[i]<lo-1e-9||sh.cum[i]>hi+1e-9){on=false;continue;}const x=sx(sh.wx[i]),y=sy(sh.wy[i]);on?ctx.lineTo(x,y):ctx.moveTo(x,y);on=true;}

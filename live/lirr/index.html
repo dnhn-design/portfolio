@@ -124,6 +124,11 @@ const days=D.trips.map(list=>{
 const ZN=[['LIC\u2013Jamaica','#8A93A3'],['GCM\u2013Jamaica','#8A93A3'],['Penn\u2013Jamaica','#8A93A3'],['Brooklyn Shuttle','#8A93A3'],['Atlantic Branch','#8A93A3']], ZALL=31, AIR=[12,13,14], isAir=i=>AIR.includes(i);
 const shapeZ=new Int32Array(shapes.length), stopZ=new Int32Array(stops.length), zc=new Array(ZN.length).fill(0);
 days.forEach(d=>d.trips.forEach(T=>{if(!T.z)return;shapeZ[T.sh]|=T.z;T.st.forEach(p=>{stopZ[p.s]|=T.z;});}));
+const TERM={1:[22,21],2:[45],4:[18],8:[44],16:[44]}, shapeG=shapes.map(()=>({}));   // per shape and zone: the arc range between the city terminal and Jamaica (drawn gray in the City Zone)
+days.forEach(d=>d.trips.forEach(T=>{if(!T.z)return;const j=T.st.find(p=>p.s===0);if(!j)return;
+  for(const b in TERM){if(!(T.z&b))continue;const tp=T.st.find(p=>TERM[b].includes(p.s));if(!tp)continue;
+    const lo=Math.min(tp.arc,j.arc),hi=Math.max(tp.arc,j.arc),g=shapeG[T.sh][b];
+    if(!g)shapeG[T.sh][b]=[lo,hi];else{g[0]=Math.min(g[0],lo);g[1]=Math.max(g[1],hi);}}}));
 function stops_mark(stp,r){stp.forEach(p=>stops[p.s].rs.add(r));}
 stops.forEach(s=>{s.rs=[...s.rs].sort((a,b)=>a-b);s.hub=s.rs.length>=4;});
 
@@ -283,6 +288,16 @@ function draw(){
       ctx.beginPath();
       for(let i=0;i<s.n;i++){const x=sx(s.wx[i]),y=sy(s.wy[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
       ctx.strokeStyle=routes[s.r].col;ctx.globalAlpha=pass?0.85:0.14;ctx.lineWidth=pass?2.4:1.8;ctx.stroke();
+    });
+  }
+  if(zmask){   // city zone: the stretch from each terminal to Jamaica is one neutral gray, branches keep their colors beyond Jamaica
+    ctx.strokeStyle='#8A93A3';ctx.globalAlpha=.95;ctx.lineWidth=3;
+    shapes.forEach((sh,si)=>{
+      let lo=1e18,hi=-1e18;for(const b in shapeG[si])if(zmask&b){lo=Math.min(lo,shapeG[si][b][0]);hi=Math.max(hi,shapeG[si][b][1]);}
+      if(hi<lo)return;
+      ctx.beginPath();let on=false;
+      for(let i=0;i<sh.n;i++){if(sh.cum[i]<lo-1e-9||sh.cum[i]>hi+1e-9){on=false;continue;}const x=sx(sh.wx[i]),y=sy(sh.wy[i]);on?ctx.lineTo(x,y):ctx.moveTo(x,y);on=true;}
+      ctx.stroke();
     });
   }
   ctx.globalAlpha=1;

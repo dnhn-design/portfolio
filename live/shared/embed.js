@@ -152,3 +152,48 @@
     frac(cv, clientX) { const r = cv.getBoundingClientRect(), hl = cv.__hl, x = (clientX - r.left) * (cv.width / (r.width || 1)); return Math.max(0, Math.min(0.9999, x / (hl ? hl.N * hl.pitch : cv.width))); }
   };
 })();
+
+/* Bus eye: a small eye on the Bus focus button hides every bus (vehicles, stops, names) and turns the bus lines into a faint grey street grid.
+   Each map keeps its own `busOff` flag and calls __bus.mount(() => busOff, setBusOff) once its key is built.
+   __bus.p(g, shape) is called from the map's path() so the base layer can tell bus lines from the rest. */
+window.__bus = (function () {
+  const EYE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.2 8S3.9 3.4 8 3.4 14.8 8 14.8 8 12.1 12.6 8 12.6 1.2 8 1.2 8z"/><circle cx="8" cy="8" r="2.1"/></svg>';
+  const EYE_OFF = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.2 8S3.9 3.4 8 3.4 14.8 8 14.8 8 12.1 12.6 8 12.6 1.2 8 1.2 8z" opacity=".45"/><circle cx="8" cy="8" r="2.1" opacity=".45"/><path d="M2.6 13.4 13.4 2.6"/></svg>';
+  const css = document.createElement('style');
+  css.textContent = '#legend .emph button .eye{display:inline-grid;place-items:center;width:20px;height:18px;margin:-2px -3px -2px 4px;border-radius:5px;vertical-align:middle;opacity:.8;cursor:pointer}' +
+    '#legend .emph button .eye:hover{opacity:1;background:rgba(127,127,127,.25)}#legend .emph button .eye:focus-visible{outline:2px solid #5d7fa6;outline-offset:1px}' +
+    '#legend .emph button.busoff{color:var(--dim)}#legend .emph button.busoff.on{color:var(--chip-fg)}';
+  document.head.appendChild(css);
+  const api = {
+    off: false,
+    grey() {
+      const remap = !!document.querySelector('script[data-canvas="1"]'), light = document.documentElement.getAttribute('data-theme') === 'light';
+      return light && !remap ? 'rgba(70,85,110,0.2)' : 'rgba(140,158,186,' + (light ? 0.17 : 0.13) + ')';
+    },
+    hook(g) {   // while buses are hidden, a stroke of bus shapes comes out as the grey grid
+      g.__bh = 1; const bp = g.beginPath, st = g.stroke;
+      g.beginPath = function () { this.__bp = false; return bp.apply(this, arguments); };
+      g.stroke = function () {
+        if (this.__bp && api.off) { this.save(); this.strokeStyle = api.grey(); this.lineWidth = Math.min(this.lineWidth, 1.15); this.setLineDash([]); st.apply(this, arguments); this.restore(); }
+        else st.apply(this, arguments);
+      };
+    },
+    p(g, P) { if (!g.__bh) api.hook(g); if (P.__bus) g.__bp = true; },
+    mount(get, set, sel) {
+      const btn = document.querySelector(sel || '.emph button[data-e="bus"]'); if (!btn || btn.querySelector('.eye')) return;
+      const eye = document.createElement('span'); eye.className = 'eye'; eye.tabIndex = 0; eye.setAttribute('role', 'button');
+      btn.appendChild(eye);
+      const sync = () => {
+        const off = get(); api.off = off; eye.innerHTML = off ? EYE_OFF : EYE; btn.classList.toggle('busoff', off);
+        const l = off ? 'Show buses' : 'Hide buses'; eye.title = l; eye.setAttribute('aria-label', l); eye.setAttribute('aria-pressed', String(off));
+      };
+      const toggle = (e) => { e.preventDefault(); e.stopPropagation(); set(!get()); sync(); };
+      eye.addEventListener('click', toggle);
+      eye.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') toggle(e); });
+      btn.addEventListener('click', (e) => { if (!e.target.closest('.eye') && get()) { set(false); sync(); } });   // choosing the Bus focus brings buses back
+      api.sync = sync; sync();
+    },
+    sync() {}
+  };
+  return api;
+})();

@@ -294,7 +294,9 @@ function zoomAt(f, px, py) {
 
 /* ---------- filters ---------- */
 const selRoutes = () => selGroup ? (selRoute != null ? [selRoute] : GBY[selGroup].routes) : null;
-const focusOk = r => focus === 'all' || RT[r].m === (focus === 'rail' ? 'rail' : 'bus');
+let busOff = false;
+const isBusR = r => RT[r].m === 'bus';
+const focusOk = r => !(busOff && isBusR(r)) && (focus === 'all' || RT[r].m === (focus === 'rail' ? 'rail' : 'bus'));
 const lineOk = r => { const s = selRoutes(); return !s || s.includes(r); };
 const visR = r => focusOk(r) && lineOk(r);
 function routeAlpha(r) { if (!focusOk(r)) return 0.1; if (!lineOk(r)) return 0.11; return 1; }
@@ -318,7 +320,7 @@ function computeVehicles() {
       out.push({ id: k * 2 + w, pi, r: p.r, x: q[0], y: q[1], a: clampn(a, 0, 1), rel, nxt, s0 });
     }
   }
-  vehicles = out;
+  vehicles = busOff ? out.filter(v => !isBusR(v.r)) : out;
 }
 const vVis = v => visR(v.r);
 
@@ -343,6 +345,7 @@ function drawBase() {
   for (const r of order) {
     const al = routeAlpha(r), hl = sel && sel.includes(r) && focusOk(r), col = RT[r].col, rail = RT[r].m === 'rail';
     c.beginPath(); routeShapes[r].forEach(si => path(c, SH[si]));
+    if (busOff && isBusR(r)) { c.globalAlpha = 1; c.strokeStyle = __bus.grey(); c.lineWidth = 1.1; c.stroke(); continue; }   // hidden buses: a faint grey grid
     if (hl) { c.globalAlpha = 0.22; c.strokeStyle = col; c.lineWidth = 11; c.stroke(); c.globalAlpha = 1; c.lineWidth = rail ? 4 : 3.6; }
     else { c.globalAlpha = sel ? al : (al < 1 ? al : 0.82); c.lineWidth = rail ? 3 : 2.2; }
     c.strokeStyle = col; c.stroke(); c.globalAlpha = 1;
@@ -440,6 +443,7 @@ function buildLegend() {
     (focus === 'all' ? '<div class="fh" style="margin-top:3px">Bus (from Jun 1, 2026)</div>' : focus === 'bus' ? '<div class="fh" style="margin-top:0">Bus (from Jun 1, 2026)</div>' : '') +
     (focus !== 'rail' ? '<div class="fr"><span>Single ride</span><b>$2</b></div><div class="fr"><span>Daily pass</span><b>$4</b></div><div class="fr"><span>Weekly pass</span><b>$20</b></div><div class="fr"><span>Monthly pass</span><b>$62.50</b></div><div class="fs">MAX routes are buses and charge the bus fare. <a href="https://ridekc.org/kcata/news/bus-fares-return-june-1-2026/" target="_blank" rel="noopener">Source</a></div>' : '<div class="fs">No fare to ride the streetcar.</div>') + '</div>' +
     '<div class="k-note">Click a line on the map or here to highlight it.</div></div>';
+  __bus.mount(() => busOff, setBusOff, '.emph button[data-f="bus"]');
 }
 legend.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -448,6 +452,19 @@ legend.addEventListener('click', e => {
   else if (b.dataset.g) { setGroup(b.dataset.g); }
 });
 function setGroup(g) { if (selGroup === g) { clearSel(); } else { selGroup = g; selRoute = null; selVeh = null; if (!GBY[g].routes.some(focusOk)) focus = 'all'; } buildLegend(); updateSel(); baseDirty = true; }
+let histNB = { day: null, a: null };
+function histFor() {   // running vehicles per minute; without the buses while they are hidden
+  if (!busOff) return HIST[day];
+  if (histNB.day === day) return histNB.a;
+  const a = new Array(1440).fill(0);
+  TRIPS[day].forEach(([pi, s0]) => { const p = P[pi]; if (isBusR(p.r)) return; for (let m = 0; m < 1440; m++) { for (let w = 0; w < 2; w++) { const rel = m * 60 + 30 + 86400 * w - s0; if (rel >= 0 && rel <= p.dur) a[m]++; } } });
+  histNB = { day, a }; return a;
+}
+function setBusOff(v) {
+  busOff = v;
+  if (v) { if (selGroup && GBY[selGroup].routes.every(isBusR)) { selGroup = null; selRoute = null; } if (selVeh != null) { const sv = vehicles.find(q => q.id === selVeh); if (!sv || isBusR(sv.r)) selVeh = null; } if (focus === 'bus') focus = 'all'; }
+  baseDirty = true; buildLegend(); updateSel(); drawHist(); const tp = $('tip'); if (tp) tp.hidden = true;
+}
 function clearSel() { selGroup = null; selRoute = null; buildLegend(); updateSel(); baseDirty = true; }
 function updateSel() {
   const chip = $('selchip'), sub = $('sublegend');
@@ -496,7 +513,7 @@ function drawClock() { $('clock').innerHTML = __clk.html(t, 'America/Chicago'); 
 __clk.live({tz:'America/Chicago',get:()=>t,set:v=>{t=v;speedIdx=0;$('speed').innerHTML=SPEEDS[0]+'&times;'},on:()=>playing,spd:()=>speedIdx===0});
 function drawHist() {
   if (!hc.width) return; const cs = getComputedStyle(document.documentElement), on = cs.getPropertyValue('--fg').trim() || '#e8edf4', off = cs.getPropertyValue('--line-2').trim() || '#212a38';
-  __hist.draw(hx, HIST[day], t / 86400, { past: 'color-mix(in srgb,' + on + ' 85%,transparent)', fut: off, cur: on });
+  __hist.draw(hx, histFor(), t / 86400, { past: 'color-mix(in srgb,' + on + ' 85%,transparent)', fut: off, cur: on });
 }
 function seekFrom(e) { const r = hist.getBoundingClientRect(); t = __hist.frac(hc, e.clientX) * 86400; drawClock(); drawHist(); }
 hist.addEventListener('pointerdown', e => { seeking = true; hist.setPointerCapture(e.pointerId); seekFrom(e); });

@@ -354,6 +354,26 @@ const SX = (x) => (x - view.cx) * view.s + W / 2, SY = (y) => (y - view.cy) * vi
 /* ---------- focus (rail / bus) ---------- */
 function fd(gi) { return emph === 'rail' ? gi === BUSG : emph === 'bus' ? gi !== BUSG : false; }
 function vis(v) { return lineSel ? lineSel.set.has(v.p.r) : !fd(v.g); }
+
+/* ---------- bus eye: hide every bus, keep the lines as a grey grid ---------- */
+let busOff = false; const busMemo = [];
+const isBusG = (gi) => { if (busMemo[gi] === undefined) { const o = emph; emph = 'bus'; busMemo[gi] = !fd(gi); emph = o; } return busMemo[gi]; };
+const busVeh = (v) => isBusG(v.g !== undefined ? v.g : v.p.g);
+const busStation = (s) => { let n = 0; for (const r of (s.routes || s.r || [])) { n++; if (!isBusG(routes[r].g)) return false; } return n > 0; };
+const stLists = [[stations, stations.slice()],[stOrder, stOrder.slice()]];
+function setBusOff(v) {
+  busOff = v; __bus.off = v;
+  stLists.forEach(([a, all]) => a.splice(0, a.length, ...all.filter((s) => !(busOff && busStation(s)))));
+  const onlyBus = new Map();   // a drawn shape is "bus" when every pattern on it is a bus pattern
+  pats.forEach((p) => { const k = typeof rep !== 'undefined' ? rep[p.s] : p.s; onlyBus.set(k, (onlyBus.get(k) !== false) && isBusG(p.g)); });
+  onlyBus.forEach((b, k) => { if (shapes[k]) shapes[k].__bus = b; });
+  if (busOff && lineSel && isBusG(lineSel.g)) setLine(null);
+  if (busOff && selected >= 0 && trips[selected] && isBusG(pats[trips[selected].p].g)) { selected = -1; showDetail(); }
+  hover = -1; if (typeof hoverStation !== 'undefined') hoverStation = null;
+  if (busOff && emph === 'bus') setEmph('all');
+  baseDirty = true; lastSig = ''; drawHist(); { const tp = document.getElementById('tip'); if (tp) tp.hidden = true; }
+}
+
 function setEmph(e) {
   emph = e; baseDirty = true; lastSig = '';
   if (lineSel && ((e === 'bus' && lineSel.g !== BUSG) || (e === 'rail' && lineSel.g === BUSG))) setLine(null);
@@ -387,7 +407,7 @@ function buildSub() {
   sub.querySelectorAll('button').forEach((b) => b.onclick = () => { const it = items[+b.dataset.i]; lineSel = null; setLine(it.f()); });
 }
 /* ---------- static layer ---------- */
-function path(g, P, close) {
+function path(g, P, close) { __bus.p(g, P);
   const n = P.X.length; if (!n) return;
   g.moveTo(SX(P.X[0]), SY(P.Y[0]));
   for (let i = 1; i < n; i++) g.lineTo(SX(P.X[i]), SY(P.Y[i]));
@@ -505,7 +525,7 @@ function computeVehicles() {
     const fade = Math.min(1, real / 45 + 0.15, (tr.dur - real) / 45 + 0.15);
     out.push({ k, x: tmp.x, y: tmp.y, g: p.g, p, tr, rel, nx, a: Math.max(0.15, Math.min(1, fade)) });
   }
-  vehicles = out;
+  vehicles = busOff ? out.filter((v) => !busVeh(v)) : out;
 }
 const r_ = (v) => routes[v.p.r];
 const tripNo = (tr, r) => r.m === 'rail' && /^\d{3,6}$/.test(tr.no) ? ' \u00b7 Trip ' + tr.no : '';
@@ -603,10 +623,10 @@ document.querySelectorAll('#days button').forEach((b) => b.onclick = () => { day
 function markDay() { document.querySelectorAll('#days button').forEach((b) => b.classList.toggle('on', b.dataset.d === day)); }
 let histC = { trips: null, a: null };
 function histSeries() {   // vehicles running at every minute of the day, counted by the same code that places the vehicles and the running count
-  if (histC.trips === trips && histC.a) return histC.a;
+  if (histC.trips === trips && histC.off === busOff && histC.a) return histC.a;
   const keep = t, a = new Int32Array(1440);
   for (let m = 0; m < 1440; m++) { t = m * 60 + 30; computeVehicles(); a[m] = vehicles.length; }
-  t = keep; computeVehicles(); histC = { trips, a }; return a;
+  t = keep; computeVehicles(); histC = { trips, a, off: busOff }; return a;
 }
 function drawHist() {
   if (!hc.width) return;
@@ -777,7 +797,7 @@ function frame(now) {
 function boot() {
   let th = 'dark'; try { if (localStorage.getItem('vm-theme') === 'light') th = 'light'; } catch (e) {}
   theme = th; PAL = PALS[th]; document.documentElement.dataset.theme = th;
-  buildLegend(); markDay(); setPlay(true); $('speed').innerHTML = SPEEDS[speedIdx] + '&times;';
+  buildLegend(); __bus.mount(() => busOff, setBusOff); markDay(); setPlay(true); $('speed').innerHTML = SPEEDS[speedIdx] + '&times;';
   resize(); loadDay(); const ld = $('loading'); if (ld) ld.remove();
   new ResizeObserver(() => resize()).observe(wrap);
   new ResizeObserver(() => sizeHist()).observe(hist);

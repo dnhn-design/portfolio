@@ -212,7 +212,8 @@ function resize(){const r=wrap.getBoundingClientRect();W=Math.round(r.width);H=M
   if(!userMoved)fit(); dirty=true; viewVer++; drawHist(true);}
 new ResizeObserver(resize).observe(wrap); window.addEventListener('resize',resize);
 /* ---------- helpers ---------- */
-const inFocus=r=>state.focus==='all'||R[r].m===state.focus;
+let busOff=false;const isBusR=r=>R[r].m==='bus';
+const inFocus=r=>!(busOff&&isBusR(r))&&(state.focus==='all'||R[r].m===state.focus);
 function hlSet(){if(!state.hlG)return null;const g=G.find(x=>x.id===state.hlG);return new Set(state.hlSub!=null?[state.hlSub]:g.rs);}
 function alphaFor(r,hl){let a=inFocus(r)?1:FADE;if(hl&&!hl.has(r))a*=.2;return a;}
 function fmtT(sec){sec=((sec%86400)+86400)%86400;let h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);const ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+String(m).padStart(2,'0')+' '+ap;}
@@ -257,6 +258,7 @@ function drawBase(){
   order.forEach(ri=>{const brt=R[ri].m==='brt';const off=hl?0:(brt?(ri===0?-3.4:3.4)*Math.min(1.6,view.z/fitZ):0);
     screenPts[ri]=routeScreen(ri,off);const a=alphaFor(ri,hl);const isH=hl&&hl.has(ri);
     pathOf(ctx,screenPts[ri]);ctx.globalAlpha=1;
+    if(busOff&&isBusR(ri)){ctx.strokeStyle=__bus.grey();ctx.lineWidth=1.1;ctx.stroke();return;}   /* hidden buses: a faint grey grid */
     if(isH){ctx.strokeStyle=R[ri].col;ctx.globalAlpha=.22*a;ctx.lineWidth=lw(11);ctx.stroke();ctx.globalAlpha=.4*a;ctx.lineWidth=lw(7);ctx.stroke();ctx.globalAlpha=a;ctx.lineWidth=lw(brt?3.6:3);ctx.stroke();}
     else{ctx.strokeStyle=R[ri].col;ctx.globalAlpha=(brt?.95:.62)*a;ctx.lineWidth=lw(brt?2.6:1.5);ctx.stroke();}
     ctx.globalAlpha=1;});
@@ -264,7 +266,7 @@ function drawBase(){
   const items=[],placed=[];baseLabelRects=[];stLabels=[];
   { const hlx=hl||new Set(R.keys());   // nothing selected: every route, revealed progressively as you zoom
     const zz0=Labels.lvl(Math.log2(view.z/fitZ),!!hl);
-    ST.forEach(c=>{let ri=-1;hlx.forEach(r=>{if(c.routes.has(r)&&ri<0)ri=r;});if(ri<0)return;
+    ST.forEach(c=>{let ri=-1;hlx.forEach(r=>{if(c.routes.has(r)&&ri<0&&!(busOff&&isBusR(r)))ri=r;});if(ri<0)return;
       const dense=R[ri].m==='bus';let anyTerm=false;hlx.forEach(r=>{if(c.term.has(r))anyTerm=true;});
       if(dense&&!(anyTerm||c.xfer))return;
       const x=sx(c.x),y=sy(c.y);if(x<-10||y<-10||x>W+10||y>H+10)return;
@@ -310,7 +312,7 @@ function drawLive(){
     ctx.font=bf(11);L.lab.forEach(l=>{ctx.lineJoin='round';ctx.lineWidth=3.2;ctx.strokeStyle=TH.halo;ctx.strokeText(l.text,l.x,l.y);ctx.fillStyle=TH.fg;ctx.fillText(l.text,l.x,l.y);});
   }
   const rows=[];
-  for(let ti=0;ti<trips.length;ti++){const tr=trips[ti];const v=vehPos(tr,T);if(!v)continue;
+  for(let ti=0;ti<trips.length;ti++){const tr=trips[ti];if(busOff&&isBusR(tr.r))continue;const v=vehPos(tr,T);if(!v)continue;
     const r=tr.r;const inF=inFocus(r),inH=!hl||hl.has(r);v.ti=ti;v.tr=tr;v.vis=inF&&inH;rows.push(v);
     const a=v.fade*(inF?1:FADE)*(inH?1:.2);if(a<.01)continue;
     const x=sx(v.x),y=sy(v.y);if(x<-20||y<-20||x>W+20||y>H+20)continue;
@@ -357,7 +359,7 @@ function buildKey(){const L=$('legend');if(!L)return;
   L.innerHTML=`<div id="keybody"><div class="k-row"><span class="emph-l">Focus</span><div class="emph" role="group" aria-label="Focus">${[['all','All'],['brt','BRT'],['bus','Bus']].map(([k,t])=>`<button data-f="${k}" class="${state.focus===k?'on':''}">${t}</button>`).join('')}</div></div>
   <div class="k-lines">${items.map((it,n)=>{const act=state.hlG===it.g.id&&(it.sub==null?state.hlSub==null:state.hlSub===it.sub);return `<button data-g="${it.g.id}" ${it.sub!=null?`data-s="${it.sub}"`:''} class="${act?'act':''}${state.hlG&&!act?' dim':''}" style="--c:${it.col||'#fff'}"><i class="${it.col?'':'multi'}"></i><span class="nm">${esc(it.name)}</span><span class="ct" data-k="${it.cnt}">0</span></button>`;}).join('')}</div>
   <div class="k-note">ART is bus rapid transit with dedicated lanes on Central Ave. Buses shown are the higher-frequency routes. ${D.meta.fare==='0'?'Fares in the feed: $0.':''}</div></div><button id="keytog" aria-label="Toggle key" title="Key"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>`;
-  rosterKey='';}
+  rosterKey='';__bus.mount(()=>busOff,setBusOff,'.emph button[data-f="bus"]');}
 /* clock / bar */
 const PLAY='<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>',PAUSE='<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 2h2.8v10H3zM8.2 2H11v10H8.2z" fill="currentColor"/></svg>';
 let lastMin=-1;window.addEventListener('clkmode',()=>{lastMin=-1});
@@ -365,8 +367,8 @@ __clk.live({tz:'America/Denver',get:()=>state.T,set:v=>{state.T=v;state.speed=1;
 function updateClock(){const m=Math.floor(state.T/60);if(m===lastMin)return;lastMin=m;$('clock').innerHTML=__clk.html(state.T,'America/Denver');drawHist();}
 const hc=document.querySelector('#hist canvas'),hx=hc.getContext('2d');let HW=0,HH=0;
 const histC={};
-function histSeries(){const d=state.day;if(histC[d])return histC[d];const a=new Int32Array(1440);   // vehicles running at each minute, by the same rule as the live count
-  for(const tr of DAYS[d]){for(let m=0;m<1440;m++){let x=m*60+30-tr.s;if(x<0)x+=86400;if(x<=tr.p.dur)a[m]++}}return histC[d]=a}
+function histSeries(){const d=state.day,hk=d+(busOff?'-nobus':'');if(histC[hk])return histC[hk];const a=new Int32Array(1440);   // vehicles running at each minute, by the same rule as the live count
+  for(const tr of DAYS[d]){if(busOff&&isBusR(tr.r))continue;for(let m=0;m<1440;m++){let x=m*60+30-tr.s;if(x<0)x+=86400;if(x<=tr.p.dur)a[m]++}}return histC[hk]=a}
 function drawHist(force){const box=$('hist'),r=box.getBoundingClientRect();if(force||r.width!==HW||r.height!==HH){HW=Math.round(r.width);HH=Math.round(r.height);hc.width=HW*dpr;hc.height=HH*dpr;hc.style.width=HW+'px';hc.style.height=HH+'px';}
   if(!HW)return;const c=hx;const css=getComputedStyle(root);const hi=css.getPropertyValue('--fg').trim(),lo=css.getPropertyValue('--line-2').trim();
   __hist.draw(c,histSeries(),Math.min(1,state.T/86400),{past:'color-mix(in srgb,'+hi+' 80%,transparent)',fut:lo,cur:hi});c.setTransform(dpr,0,0,dpr,0,0);
@@ -406,6 +408,11 @@ function click(x,y){const v=hitVeh(x,y);if(v){selectTrip(v.ti);return;}const ln=
   if(state.selT!=null){state.selT=null;dirty=true;}}
 function selectTrip(ti){state.selT=state.selT===ti?null:ti;dirty=true;tripLblKey='';rosterKey='';$('detail').dataset.k='';}
 function selectGroup(id,sub){if(state.hlG===id&&(state.hlSub===(sub??null)))clearHl();else{state.hlG=id;state.hlSub=sub??null;const g=G.find(x=>x.id===id);if(state.focus!=='all'&&g.m!==state.focus)state.focus='all';}dirty=true;viewVer++;buildKey();updateChip();}
+function setBusOff(v){busOff=v;
+  if(v){const g=state.hlG&&G.find(x=>x.id===state.hlG);if(g&&g.m==='bus'){state.hlG=null;state.hlSub=null;updateChip();}
+    const t=state.selT!=null?currentTrips()[state.selT]:null;if(t&&isBusR(t.r))state.selT=null;
+    if(state.focus==='bus')state.focus='all';}
+  dirty=true;viewVer++;rosterKey='';buildKey();drawHist(true);const tp=$('tip');if(tp)tp.hidden=true;}
 function clearHl(){state.hlG=null;state.hlSub=null;dirty=true;buildKey();updateChip();}
 $('list').addEventListener('click',e=>{const b=e.target.closest('.row');if(b)selectTrip(+b.dataset.t);});
 $('list').addEventListener('mouseover',e=>{const b=e.target.closest('.row');setHov(b?+b.dataset.t:null);});

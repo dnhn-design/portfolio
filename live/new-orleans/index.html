@@ -341,6 +341,27 @@ const SX = (x) => (x - view.cx) * view.s + W / 2, SY = (y) => (y - view.cy) * vi
 /* ---------- focus (streetcar / bus) ---------- */
 const fd = (ri) => emph === 'sc' ? routes[ri].m !== 'sc' : emph === 'bus' ? routes[ri].m !== 'bus' : false;
 const vis = (v) => lineSel ? lineSel.set.has(v.p.r) : !fd(v.p.r);
+
+/* ---------- bus eye: hide every bus, keep the lines as a grey grid ---------- */
+let busOff = false; const busMemo = [];
+const isBusR = (ri) => routes[ri].m === 'bus';
+const busVeh = (v) => isBusR(v.p.r);
+const busStation = (s) => { let n = 0; for (const r of (s.routes || s.r || [])) { n++; if (!isBusR(r)) return false; } return n > 0; };
+const setHasBus = (set) => { for (const r of set) if (isBusR(r)) return true; return false; };
+const stLists = [[stations, stations.slice()]];
+function setBusOff(v) {
+  busOff = v; __bus.off = v;
+  stLists.forEach(([a, all]) => a.splice(0, a.length, ...all.filter((s) => !(busOff && busStation(s)))));
+  const onlyBus = new Map();   // a drawn shape is "bus" when every pattern on it is a bus pattern
+  pats.forEach((p) => { const k = typeof rep !== 'undefined' ? rep[p.s] : p.s; onlyBus.set(k, (onlyBus.get(k) !== false) && isBusR(p.r)); });
+  onlyBus.forEach((b, k) => { if (shapes[k]) shapes[k].__bus = b; });
+  if (busOff && lineSel && setHasBus(lineSel.set)) setLine(null);
+  if (busOff && selected >= 0 && trips[selected] && isBusR(pats[trips[selected].p].r)) { selected = -1; showDetail(); }
+  hover = -1; if (typeof hoverStation !== 'undefined') hoverStation = null;
+  if (busOff && emph === 'bus') setEmph('all');
+  baseDirty = true; lastSig = ''; drawHist(); { const tp = document.getElementById('tip'); if (tp) tp.hidden = true; }
+}
+
 function setEmph(e) {
   emph = e; baseDirty = true; lastSig = '';
   if (lineSel) { const m = routes[[...lineSel.set][0]].m; if ((e === 'sc' && m !== 'sc') || (e === 'bus' && m !== 'bus')) setLine(null); }
@@ -373,7 +394,7 @@ function buildSub() {
   sub.querySelectorAll('button').forEach((b) => b.onclick = () => { const l = items[+b.dataset.i].f(); lineSel = null; setLine(l); });
 }
 /* ---------- static layer ---------- */
-function path(g, Q, close) { const n = Q.X.length; if (!n) return; g.moveTo(SX(Q.X[0]), SY(Q.Y[0])); for (let i = 1; i < n; i++) g.lineTo(SX(Q.X[i]), SY(Q.Y[i])); if (close) g.closePath(); }
+function path(g, Q, close) { __bus.p(g, Q); const n = Q.X.length; if (!n) return; g.moveTo(SX(Q.X[0]), SY(Q.Y[0])); for (let i = 1; i < n; i++) g.lineTo(SX(Q.X[i]), SY(Q.Y[i])); if (close) g.closePath(); }
 const lw = (base) => base * Math.min(2.2, Math.max(0.75, 1 + 0.3 * zf()));
 function drawBase() {
   const g = bctx; g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -460,7 +481,7 @@ function computeVehicles() {
     const fade = Math.min(1, rel / 45 + 0.15, (p.end - rel) / 45 + 0.15);
     out.push({ k, x: tmp.x, y: tmp.y, p, tr, rel, nx, a: Math.max(0.15, Math.min(1, fade)) });
   }
-  vehicles = out;
+  vehicles = busOff ? out.filter((v) => !busVeh(v)) : out;
 }
 const rOf = (v) => routes[v.p.r];
 function drawLive() {
@@ -548,10 +569,10 @@ document.querySelectorAll('#days button').forEach((b) => b.onclick = () => { day
 function markDay() { document.querySelectorAll('#days button').forEach((b) => { const on = b.dataset.d === day; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
 let histC = { trips: null, a: null };
 function histSeries() {   // vehicles running at every minute of the day, counted by the same code that places the vehicles and the running count
-  if (histC.trips === trips && histC.a) return histC.a;
+  if (histC.trips === trips && histC.off === busOff && histC.a) return histC.a;
   const keep = t, a = new Int32Array(1440);
   for (let m = 0; m < 1440; m++) { t = m * 60 + 30; computeVehicles(); a[m] = vehicles.length; }
-  t = keep; computeVehicles(); histC = { trips, a }; return a;
+  t = keep; computeVehicles(); histC = { trips, a, off: busOff }; return a;
 }
 function drawHist() { if (!hc.width) return; __hist.draw(hctx, histSeries(), t / 86400, { past: P.hp, fut: P.hf, cur: P.hh }); }
 function seekFrom(e) { const r = hist.getBoundingClientRect(); t = __hist.frac(hc, e.clientX) * 86399; }
@@ -680,7 +701,7 @@ function frame(now) {
 function boot() {
   let saved = null; try { saved = localStorage.getItem('nola-theme'); } catch (e) {}
   setTheme(saved === 'light' ? 'light' : 'dark', false);
-  buildLegend(); markDay(); setPlay(true); $('speed').innerHTML = SPEEDS[speedIdx] + '&times;';
+  buildLegend(); __bus.mount(() => busOff, setBusOff); markDay(); setPlay(true); $('speed').innerHTML = SPEEDS[speedIdx] + '&times;';
   window.__booted = true; resize(); loadDay(); $('loading').remove();
   new ResizeObserver(resize).observe(wrap);
   new ResizeObserver(() => { const hr = hist.getBoundingClientRect(); hc.width = Math.round(hr.width * dpr); hc.height = Math.round(hr.height * dpr); drawHist(); }).observe(hist);

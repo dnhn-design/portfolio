@@ -43,7 +43,9 @@
 #days button:not([aria-pressed="true"]):hover{color:var(--fg)}
 #play svg{width:14px;height:14px;fill:currentColor}
 #legend .k-lines button[aria-pressed="true"]{background:#ffffff14;color:var(--fg)}
-#legend .k-lines{grid-template-columns:repeat(2,minmax(0,1fr))}
+#legend .k-lines{grid-template-columns:repeat(2,max-content)}
+#legend .k-lines button{overflow:visible;text-overflow:clip}
+#keybody{width:max-content;min-width:min(320px,100%);max-width:100%}
 #tip{position:fixed;z-index:20;pointer-events:none;background:var(--panel);border:1px solid var(--line-2);border-radius:10px;
   box-shadow:0 8px 28px #0009;padding:12px 14px;min-width:196px;max-width:260px;font-size:12px;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s}
 #tip.on{opacity:1;transform:none}
@@ -119,7 +121,7 @@ const days=D.trips.map(list=>{
   trips.forEach(tr=>{for(let m=Math.max(0,Math.ceil(tr.t0-.5));m+.5<=tr.t1&&m<TMAX;m++)hist[m]++;});
   return {trips,dep,hist,max:Math.max(...hist)};
 });
-const ZN=[['LIC\u2013Jamaica','#8E6BD9'],['GCM\u2013Jamaica','#E4572E'],['Penn\u2013Jamaica','#00A6A6'],['Atlantic Term.\u2013Jamaica','#F2A900'],['Atlantic Branch','#2E86DE']], ZALL=31, AIR=[12,13,14], isAir=i=>AIR.includes(i);
+const ZN=[['LIC\u2013Jamaica','#8A93A3'],['GCM\u2013Jamaica','#8A93A3'],['Penn\u2013Jamaica','#8A93A3'],['Atlantic Term.\u2013Jamaica','#8A93A3'],['Atlantic Branch','#8A93A3']], ZALL=31, AIR=[12,13,14], isAir=i=>AIR.includes(i);
 const shapeZ=new Int32Array(shapes.length), stopZ=new Int32Array(stops.length), zc=new Array(ZN.length).fill(0);
 days.forEach(d=>d.trips.forEach(T=>{if(!T.z)return;shapeZ[T.sh]|=T.z;T.st.forEach(p=>{stopZ[p.s]|=T.z;});}));
 function stops_mark(stp,r){stp.forEach(p=>stops[p.s].rs.add(r));}

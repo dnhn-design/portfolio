@@ -121,7 +121,7 @@ const days=D.trips.map(list=>{
   trips.forEach(tr=>{for(let m=Math.max(0,Math.ceil(tr.t0-.5));m+.5<=tr.t1&&m<TMAX;m++)hist[m]++;});
   return {trips,dep,hist,max:Math.max(...hist)};
 });
-const ZN=[['LIC\u2013Jamaica','#8A93A3'],['GCM\u2013Jamaica','#8A93A3'],['Penn\u2013Jamaica','#8A93A3'],['Atlantic Term.\u2013Jamaica','#8A93A3'],['Atlantic Branch','#8A93A3']], ZALL=31, AIR=[12,13,14], isAir=i=>AIR.includes(i);
+const ZN=[['LIC\u2013Jamaica','#8A93A3'],['GCM\u2013Jamaica','#8A93A3'],['Penn\u2013Jamaica','#8A93A3'],['Brooklyn Shuttle','#8A93A3'],['Atlantic Branch','#8A93A3']], ZALL=31, AIR=[12,13,14], isAir=i=>AIR.includes(i);
 const shapeZ=new Int32Array(shapes.length), stopZ=new Int32Array(stops.length), zc=new Array(ZN.length).fill(0);
 days.forEach(d=>d.trips.forEach(T=>{if(!T.z)return;shapeZ[T.sh]|=T.z;T.st.forEach(p=>{stopZ[p.s]|=T.z;});}));
 function stops_mark(stp,r){stp.forEach(p=>stops[p.s].rs.add(r));}

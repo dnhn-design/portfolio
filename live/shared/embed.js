@@ -202,7 +202,7 @@ window.__bus = (function () {
    oversized for a smaller focus, but nothing around it shifts), and the focus buttons never wrap. */
 (function () {
   const css = document.createElement('style');
-  css.textContent = '#legend .emph{flex-wrap:nowrap!important}#legend .emph button{white-space:nowrap}';
+  css.textContent = '#legend .emph{flex-wrap:nowrap!important}#legend .emph button{white-space:nowrap}#keybody{align-content:start!important;justify-content:flex-start}';
   document.head.appendChild(css);
   let w = 0, h = 0, raf = 0, last = null;
   function lock() {

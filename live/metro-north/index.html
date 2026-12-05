@@ -181,7 +181,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const KX=Math.cos(41.1*Math.PI/180)*1000;
 const P=(la,lo)=>[lo/1e5*KX,-la/1e5*1000];
 const RN=['','Hudson','Harlem','New Haven','New Canaan','Danbury','Waterbury','Port Jervis','Pascack Valley','Hudson Link','Hudson Rail Link'];
-const NJSEG=new Set(D.n);   // NJ Transit trackage on the Port Jervis Line (Main/Bergen County Lines): drawn subdued
+const NJSEG=new Set(D.n);
+const NJST=new Set();NJSEG.forEach(k=>String(k).split('-').forEach(i=>NJST.add(+i)));   // NJ Transit trackage on the Port Jervis Line (Main/Bergen County Lines): drawn subdued
 
 /* ---------- static geometry ---------- */
 const S=D.s.map(([name,la,lo],i)=>{const [x,y]=P(la,lo);return{i,name,x,y,mask:0,cnt:0,deps:[],sx:0,sy:0,vis:true,g:null,bus:i>=D.bs}});
@@ -253,7 +254,7 @@ const tOn=tr=>!!((1<<tr.r)&vis)&&(tr.r!==9||sel!==9||hr===null||tr.b===hr);
 const hOn=o=>sel!==9||hr===null||!!(o.hr&&o.hr[hr]);
 function visMask(){return sel===null?0x7FE:sel===1?2:sel===2?4:sel===7?0x80:sel===8?0x100:sel===9?0x200:sel===10?0x400:(br?1<<br:0x78)}
 function computeFit(){
-  const vs=S.filter(s=>s.vis);if(!vs.length)return;
+  const fm=(sel===9||sel===10)?0x7FE:vis,vs=S.filter(s=>s.mask&fm);if(!vs.length)return;   // the connecting-bus views keep the whole-network frame: the route is highlighted and the rest dimmed, no zoom
   const bb=vs.reduce((b,s)=>({a:Math.min(b.a,s.x),b:Math.max(b.b,s.x),c:Math.min(b.c,s.y),d:Math.max(b.d,s.y)}),{a:1e9,b:-1e9,c:1e9,d:-1e9});
   const mr=$('#map').getBoundingClientRect(),W=mr.width,H=mr.height;
   const pt=44,pb=36,px=Math.max(54,W*.05),pr=px-14;
@@ -267,9 +268,9 @@ function applySel(){
     if(!m)c='off';else{const f=fam(m);
       if(f===1)c='c1';else if(f===2)c='c2';else if(f===4){c=(m&8)?'c3':(m&16)?'c4':(m&32)?'c5':(m&64)?'c6':'c3'}else if(f===8){c=(m&0x100)?'c8':NJSEG.has(k)?'c7n':'c7'}else if(f===16){c=(m&0x400)?'c10':'c9'}else c='cn'}
     g.path.setAttribute('class','seg '+c);if(g.over)g.over.setAttribute('class','seg '+(c==='c7n'?'c7':c))}
-  S.forEach(s=>{s.vis=!!(s.mask&vis)&&hOn(s);s.g.classList.toggle('off',!s.vis);
+  S.forEach((s,si)=>{s.vis=!!(s.mask&vis)&&hOn(s);s.g.classList.toggle('off',!s.vis);
     const rb=[];for(let r=s.bus?9:1;r<=(s.bus?10:8);r++)if(s.mask&(1<<r))rb.push(r);   // a stop on one line takes that line's colour; a stop on several lines stays neutral
-    if(rb.length===1)s.g.style.setProperty('--sc','var(--c'+rb[0]+')');else s.g.style.removeProperty('--sc')});
+    if(rb.length===1)s.g.style.setProperty('--sc','var(--c'+(rb[0]===7&&NJST.has(si)?'7n':rb[0])+')');else s.g.style.removeProperty('--sc')});
   document.querySelectorAll('.ln').forEach(b=>{const on=+b.dataset.l===sel;b.classList.toggle('sel',on);b.classList.toggle('act',on);b.classList.toggle('off',sel!==null&&!on)});$('#fall').classList.toggle('on',sel===null);
   $('#bar').classList.toggle('has',sel!==null);$('#app').classList.toggle('nhsel',sel===3);
   document.querySelectorAll('.bp').forEach(b=>{const on=+b.dataset.l===br;b.classList.toggle('sel',on);b.classList.toggle('act',on);b.classList.toggle('off',br!==null&&!on)});

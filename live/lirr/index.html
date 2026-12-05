@@ -301,6 +301,7 @@ function draw(){
       if(hi<lo)return;
       ctx.beginPath();let on=false;
       for(let i=0;i<sh.n;i++){if(sh.cum[i]<lo-1e-9||sh.cum[i]>hi+1e-9){on=false;continue;}const x=sx(sh.wx[i]),y=sy(sh.wy[i]);on?ctx.lineTo(x,y):ctx.moveTo(x,y);on=true;}
+      if(zsel>=0){ctx.globalAlpha=.25;ctx.lineWidth=9;ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=4.2;}   // a picked zone chip highlights its gray stretch
       ctx.stroke();
     });
   }

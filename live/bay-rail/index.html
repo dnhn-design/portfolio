@@ -395,6 +395,9 @@ function lineForRoute(ri) {
   const r = routes[ri];
   return { key: 'r' + ri, name: r.name, color: r.c, set: new Set([ri]), g: r.g };
 }
+function lineForMuni() {   // Muni Metro + cable cars as one line; the pills on top still pick a single Metro line
+  return { key: 'muni', name: 'Muni Metro & Cable Cars', color: GROUPS[2].c, set: new Set([...GROUPS[2].r, ...GROUPS[4].r]), g: 2 };
+}
 function lineForGroup(g) {
   return { key: 'g' + g, name: GROUPS[g].n, color: GROUPS[g].c, set: new Set(GROUPS[g].r), g };
 }
@@ -739,7 +742,7 @@ function renderKey() {
   } else if (emph === 'metro' || emph === 'bus') {
     SECT[emph].forEach((sc) => {   // collapsible sections, stacked
       const shut = secShut.has(sc.id);
-      items.push('<div class="k-sec' + (shut ? ' shut' : '') + '"><button class="k-sh" data-sec="' + sc.id + '" aria-expanded="' + !shut + '"><span>' + esc(sc.n) + '</span>' + CHEV + '</button><div class="k-sg">' + sc.gs.map((gi) => groupBtns(gi, true).join('')).join('') + '</div></div>');
+      items.push('<div class="k-sec' + (shut ? ' shut' : '') + '"><button class="k-sh" data-sec="' + sc.id + '" aria-expanded="' + !shut + '"><span>' + esc(sc.n) + '</span>' + CHEV + '</button><div class="k-sg">' + (sc.id === 'muni' ? '<button data-m="1" style="--c:' + GROUPS[2].c + '" title="Highlight Muni Metro and cable cars"><i style="background:' + (GROUPS[2].grad || GROUPS[2].c) + '"></i>Muni &amp; Cable Cars</button>' + groupBtns(3, false).join('') : sc.gs.map((gi) => groupBtns(gi, true).join('')).join('')) + '</div></div>');
     });
   } else {
     GROUPS.forEach((g, i) => { items.push('<button data-g="' + i + '" style="--c:' + g.c + '" title="Highlight this line"><i style="background:' + (g.grad || g.c) + '"></i>' + esc(g.n) + '</button>'); });
@@ -747,6 +750,7 @@ function renderKey() {
   box.innerHTML = items.join('');
   box.querySelectorAll('button[data-g]').forEach((b) => b.onclick = () => setLine(lineForGroup(+b.dataset.g)));
   box.querySelectorAll('button[data-r]').forEach((b) => b.onclick = () => setLine(lineForRoute(+b.dataset.r)));
+  box.querySelectorAll('button[data-m]').forEach((b) => b.onclick = () => setLine(lineForMuni()));
   box.querySelectorAll('button[data-sec]').forEach((b) => b.onclick = () => { const id = b.dataset.sec; if (secShut.has(id)) secShut.delete(id); else secShut.add(id); renderKey(); });
   const z = $('zones'); if (z) z.style.display = emph === 'metro' || emph === 'bus' ? 'none' : '';
   const eb = $('ebk'); if (eb) eb.style.display = emph === 'rail' || emph === 'bus' ? 'none' : '';
@@ -754,8 +758,8 @@ function renderKey() {
 }
 function markKey() {
   document.querySelectorAll('#klines button').forEach((b) => {
-    const on = !!lineSel && (b.dataset.r !== undefined ? lineSel.key === 'r' + b.dataset.r : lineSel.key === 'g' + b.dataset.g);
-    b.classList.toggle('act', on); b.classList.toggle('off', !!lineSel && !on && !(b.dataset.g !== undefined && lineSel.g === +b.dataset.g));
+    const on = !!lineSel && (b.dataset.m !== undefined ? lineSel.key === 'muni' : b.dataset.r !== undefined ? lineSel.key === 'r' + b.dataset.r : lineSel.key === 'g' + b.dataset.g);
+    b.classList.toggle('act', on); b.classList.toggle('off', !!lineSel && !on && !(b.dataset.g !== undefined && lineSel.g === +b.dataset.g) && !(b.dataset.m !== undefined && lineSel.g === 2));
   });
 }
 function buildLegend() {

@@ -88,6 +88,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #legend .emph button { flex: 1; padding: 3px 7px; white-space: nowrap; border-radius: 5px; font-size: 11px; color: var(--mute); text-align: center; }
 #legend .emph button.on { background: var(--chip); color: var(--chip-fg); }
 .k-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 4px; }
+.k-sec { grid-column: 1 / -1; }
+.k-sec + .k-sec { margin-top: 2px; }
+#legend .k-sh { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 5px 6px; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); border-top: 1px solid var(--line-2); border-radius: 0; }
+.k-sh svg { transition: transform .15s; flex: none; } .k-sec.shut .k-sh svg { transform: rotate(-90deg); }
+.k-sg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 4px; } .k-sec.shut .k-sg { display: none; }
 .k-lines button { display: flex; align-items: center; gap: 7px; padding: 4px 6px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #legend button i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: block; flex: none; }
 #legend button.off { opacity: .4; }
@@ -622,19 +627,26 @@ function drawClock() { $('clock').innerHTML = __clk.html(t, 'America/Los_Angeles
 __clk.live({tz:'America/Los_Angeles',get:()=>t,set:v=>{t=v;speedIdx=0;$('speed').innerHTML=SPEEDS[0]+'&times;'},on:()=>playing,spd:()=>speedIdx===0});
 
 /* ---------- legend ---------- */
+const secShut = new Set();
+const CHEV = '<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function renderKey() {
   const box = $('klines'); if (!box) return;
   const items = [];
   if (emph === 'rail') {
     items.push('<button data-g="0" style="--c:' + GROUPS[0].c + '" title="Highlight all regional rail"><i></i>All Regional Rail</button>');
-    routes.map((r, i) => [r, i]).filter((x) => x[0].m === 'rail')
-      .forEach((x) => items.push('<button data-r="' + x[1] + '" style="--c:' + x[0].col + '" title="' + esc(x[0].name) + '"><i></i>' + esc(x[0].name.replace(/ Line$/, '').replace('Inland Empire–Orange County', 'IE–OC').replace('91/Perris Valley', '91/Perris Valley')) + '</button>'));
+    const rb = (x) => '<button data-r="' + x[1] + '" style="--c:' + x[0].col + '" title="' + esc(x[0].name) + '"><i></i>' + esc(x[0].name.replace(/ Line$/, '').replace('Inland Empire–Orange County', 'IE–OC').replace('91/Perris Valley', '91/Perris Valley')) + '</button>';
+    const rails = routes.map((r, i) => [r, i]).filter((x) => x[0].m === 'rail');
+    [{ id: 'ml', n: 'Metrolink', f: (x) => x[0].f === 'l' }, { id: 'sd', n: 'COASTER & SPRINTER', f: (x) => x[0].f !== 'l' }].forEach((sc) => {
+      const shut = secShut.has(sc.id);   // collapsible sections, stacked
+      items.push('<div class="k-sec' + (shut ? ' shut' : '') + '"><button class="k-sh" data-sec="' + sc.id + '" aria-expanded="' + !shut + '"><span>' + esc(sc.n) + '</span>' + CHEV + '</button><div class="k-sg">' + rails.filter(sc.f).map(rb).join('') + '</div></div>');
+    });
   } else {
     GROUPS.forEach((g, i) => { if (emph === 'metro' && i === 0) return; items.push('<button data-g="' + i + '" style="--c:' + g.c + '" title="Highlight this line"><i></i>' + g.n + '</button>'); });
   }
   box.innerHTML = items.join('');
   box.querySelectorAll('button[data-g]').forEach((b) => b.onclick = () => setLine(lineForGroup(+b.dataset.g)));
   box.querySelectorAll('button[data-r]').forEach((b) => b.onclick = () => setLine(lineForRoute(+b.dataset.r)));
+  box.querySelectorAll('button[data-sec]').forEach((b) => b.onclick = () => { const id = b.dataset.sec; if (secShut.has(id)) secShut.delete(id); else secShut.add(id); renderKey(); });
   const zb = $('zones'); if (zb) zb.style.display = emph === 'metro' ? 'none' : '';
   markKey();
 }

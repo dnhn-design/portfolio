@@ -91,6 +91,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #legend .emph button { flex: 1; padding: 3px 0; border-radius: 5px; font-size: 11px; color: var(--mute); text-align: center; }
 #legend .emph button.on { background: var(--chip); color: var(--chip-fg); }
 .k-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 4px; }
+.k-sec { grid-column: 1 / -1; }
+.k-sec + .k-sec { margin-top: 2px; }
+#legend .k-sh { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 5px 6px; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); border-top: 1px solid var(--line-2); border-radius: 0; }
+#legend .k-sec:first-child .k-sh { border-top: 0; }
+.k-sh svg { transition: transform .15s; flex: none; } .k-sec.shut .k-sh svg { transform: rotate(-90deg); }
+.k-sg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 4px; } .k-sec.shut .k-sg { display: none; }
 .k-lines button { display: flex; align-items: center; gap: 7px; padding: 4px 6px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #legend button i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: block; flex: none; }
 #legend button.off { opacity: .4; }
@@ -210,6 +216,7 @@ GROUPS.forEach((g) => {
 const isRail = (gi) => GROUPS[gi].m === 'rail';
 const evOff = (rs) => day !== 'evt' && [...rs].every((r) => routes[r].ev);   // Levi's Stadium event service only exists on the event day
 const routeOn = (ri) => !routes[ri].ev || day === 'evt';
+const isBus = (gi) => GROUPS[gi].k === 'vbus' || GROUPS[gi].k === 'ace';   // VTA Frequent Bus and the ACE shuttles live under their own Bus focus
 
 /* ---------- decode geometry ---------- */
 const mx = (lon) => (lon + 180) / 360;
@@ -358,11 +365,28 @@ const zf = () => Math.log2(view.s / s0);
 const SX = (x) => (x - view.cx) * view.s + W / 2, SY = (y) => (y - view.cy) * view.s + H / 2;
 
 /* ---------- focus (rail / metro) ---------- */
-function fd(gi) { return emph === 'rail' ? !isRail(gi) : emph === 'metro' ? isRail(gi) : false; }
+function fd(gi) { return emph === 'rail' ? !isRail(gi) : emph === 'metro' ? (isRail(gi) || isBus(gi)) : emph === 'bus' ? !isBus(gi) : false; }
+/* ---------- bus eye: hide every bus, keep the lines as a grey grid ---------- */
+let busOff = false;
+const busVeh = (v) => isBus(v.g);
+const busStation = (s) => { let n = 0; for (const r of (s.routes || [])) { n++; if (!isBus(routes[r].g)) return false; } return n > 0; };
+const stLists = [[stations, stations.slice()]];
+function setBusOff(v) {
+  busOff = v; __bus.off = v;
+  stLists.forEach(([a, all]) => a.splice(0, a.length, ...all.filter((s) => !(busOff && busStation(s)))));
+  const onlyBus = new Map();   // a drawn shape is "bus" when every pattern on it is a bus pattern
+  pats.forEach((p) => { onlyBus.set(p.s, (onlyBus.get(p.s) !== false) && isBus(p.g)); });
+  onlyBus.forEach((b, k) => { if (shapes[k]) shapes[k].__bus = b; });
+  if (busOff && lineSel && isBus(lineSel.g)) setLine(null);
+  if (busOff && selected >= 0 && trips[selected] && isBus(pats[trips[selected].p].g)) { selected = -1; showDetail(); }
+  hover = -1; hoverStation = null;
+  if (busOff && emph === 'bus') setEmph('all');
+  baseDirty = true; lastSig = ''; drawHist(); { const tp = document.getElementById('tip'); if (tp) tp.hidden = true; }
+}
 function vis(v) { return lineSel ? lineSel.set.has(v.p.r) : !fd(v.g); }
 function setEmph(e) {
   emph = e; baseDirty = true; lastSig = ''; lastListAt = 0;
-  if (lineSel && ((e === 'metro' && isRail(lineSel.g)) || (e === 'rail' && !isRail(lineSel.g)))) setLine(null);
+  if (lineSel && fd(lineSel.g)) setLine(null);
   renderKey();
   document.querySelectorAll('.emph button').forEach((b) => b.classList.toggle('on', b.dataset.e === e));
 }
@@ -398,7 +422,7 @@ function buildSub() {
 }
 /* ---------- static layer ---------- */
 function path(g, P, close) { // P has X,Y arrays
-  const n = P.X.length; if (!n) return;
+  __bus.p(g, P); const n = P.X.length; if (!n) return;
   g.moveTo(SX(P.X[0]), SY(P.Y[0]));
   for (let i = 1; i < n; i++) g.lineTo(SX(P.X[i]), SY(P.Y[i]));
   if (close) g.closePath();
@@ -563,7 +587,7 @@ function computeVehicles() {
     const fade = Math.min(1, rel / 45 + 0.15, (p.end - rel) / 45 + 0.15);
     out.push({ k, x: tmp.x, y: tmp.y, g: p.g, p, tr, rel, nx, a: Math.max(0.15, Math.min(1, fade)) });
   }
-  vehicles = out;
+  vehicles = busOff ? out.filter((v) => !busVeh(v)) : out;
 }
 const r_ = (v) => routes[v.p.r];
 const labelOf = (v) => isRail(v.p.g) ? (v.tr.no || r_(v).s) : r_(v).s;
@@ -667,10 +691,10 @@ document.querySelectorAll('#days button').forEach((b) => {
 function markDay() { document.querySelectorAll('#days button').forEach((b) => b.classList.toggle('on', b.dataset.d === day)); }
 let histC = { trips: null, a: null };
 function histSeries() {   // vehicles running at every minute of the day, counted by the same code that places the vehicles and the running count
-  if (histC.trips === trips && histC.a) return histC.a;
+  if (histC.trips === trips && histC.off === busOff && histC.a) return histC.a;
   const keep = t, a = new Int32Array(1440);
   for (let m = 0; m < 1440; m++) { t = m * 60 + 30; computeVehicles(); a[m] = vehicles.length; }
-  t = keep; computeVehicles(); histC = { trips, a }; return a;
+  t = keep; computeVehicles(); histC = { trips, a, off: busOff }; return a;
 }
 function drawHist() {
   if (!hc.width) return;
@@ -689,6 +713,19 @@ __clk.live({tz:'America/Los_Angeles',get:()=>t,set:v=>{t=v;speedIdx=0;$('speed')
 
 /* ---------- legend ---------- */
 const dot = (g) => '<i style="background:' + (g.grad || g.c) + '"></i>';
+const SECT = {
+  metro: [{ id: 'bart', n: 'BART', gs: [1] }, { id: 'muni', n: 'Muni', gs: [2, 4, 3], one: 1 }, { id: 'lrt', n: 'Light Rail', gs: [5, 10], one: 1 }],
+  bus: [{ id: 'vbus', n: 'VTA Frequent Bus', gs: [6] }, { id: 'ace', n: 'ACE Shuttles', gs: [7] }]
+};
+const secShut = new Set();
+const CHEV = '<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function groupBtns(gi, expand) {
+  const g = GROUPS[gi], out = [];
+  if (!expand || g.r.length < 2) return ['<button data-g="' + gi + '" style="--c:' + g.c + '" title="Highlight ' + esc(g.n) + '"><i style="background:' + (g.grad || g.c) + '"></i>' + esc(g.n) + '</button>'];
+  out.push('<button data-g="' + gi + '" style="--c:' + g.c + '" title="Highlight all ' + esc(g.n) + '"><i style="background:' + (g.grad || g.c) + '"></i>All ' + esc(g.n) + '</button>');
+  g.r.forEach((ri) => { if (routeOn(ri)) out.push('<button data-r="' + ri + '" style="--c:' + routes[ri].c + '" title="' + esc(routes[ri].name) + '"><i></i>' + esc(routes[ri].s) + '</button>'); });
+  return out;
+}
 function renderKey() {
   const box = $('klines'); if (!box) return;
   const items = [];
@@ -699,20 +736,20 @@ function renderKey() {
       items.push('<button data-g="' + gi + '" style="--c:' + g.c + '" title="Highlight all ' + esc(g.n) + '"><i></i>All ' + esc(g.n) + '</button>');
       g.r.forEach((ri) => items.push('<button data-r="' + ri + '" style="--c:' + routes[ri].c + '" title="' + esc(routes[ri].name) + '"><i></i>' + esc(routes[ri].s) + '</button>'));
     });
+  } else if (emph === 'metro' || emph === 'bus') {
+    SECT[emph].forEach((sc) => {   // collapsible sections, stacked
+      const shut = secShut.has(sc.id);
+      items.push('<div class="k-sec' + (shut ? ' shut' : '') + '"><button class="k-sh" data-sec="' + sc.id + '" aria-expanded="' + !shut + '"><span>' + esc(sc.n) + '</span>' + CHEV + '</button><div class="k-sg">' + sc.gs.map((gi) => groupBtns(gi, !sc.one).join('')).join('') + '</div></div>');
+    });
   } else {
-    GROUPS.forEach((g, i) => {
-      if (emph === 'metro' && g.m === 'sub') { // Metro focus lists every BART line separately
-        items.push('<button data-g="' + i + '" style="--c:' + g.c + '" title="Highlight all ' + esc(g.n) + '"><i style="background:' + (g.grad || g.c) + '"></i>All ' + esc(g.n) + '</button>');
-        g.r.forEach((ri) => { if (routeOn(ri)) items.push('<button data-r="' + ri + '" style="--c:' + routes[ri].c + '" title="' + esc(routes[ri].name) + '"><i></i>' + esc(({ V: 'VTA ', R: 'SacRT ' }[routes[ri].f] || '') + routes[ri].s) + '</button>'); });
-        return;
-      }
-      if (emph === 'metro' && isRail(i)) return; items.push('<button data-g="' + i + '" style="--c:' + g.c + '" title="Highlight this line"><i style="background:' + (g.grad || g.c) + '"></i>' + esc(g.n) + '</button>'); });
+    GROUPS.forEach((g, i) => { items.push('<button data-g="' + i + '" style="--c:' + g.c + '" title="Highlight this line"><i style="background:' + (g.grad || g.c) + '"></i>' + esc(g.n) + '</button>'); });
   }
   box.innerHTML = items.join('');
   box.querySelectorAll('button[data-g]').forEach((b) => b.onclick = () => setLine(lineForGroup(+b.dataset.g)));
   box.querySelectorAll('button[data-r]').forEach((b) => b.onclick = () => setLine(lineForRoute(+b.dataset.r)));
-  const z = $('zones'); if (z) z.style.display = emph === 'metro' ? 'none' : '';
-  const eb = $('ebk'); if (eb) eb.style.display = emph === 'rail' ? 'none' : '';
+  box.querySelectorAll('button[data-sec]').forEach((b) => b.onclick = () => { const id = b.dataset.sec; if (secShut.has(id)) secShut.delete(id); else secShut.add(id); renderKey(); });
+  const z = $('zones'); if (z) z.style.display = emph === 'metro' || emph === 'bus' ? 'none' : '';
+  const eb = $('ebk'); if (eb) eb.style.display = emph === 'rail' || emph === 'bus' ? 'none' : '';
   markKey();
 }
 function markKey() {
@@ -724,7 +761,7 @@ function markKey() {
 function buildLegend() {
   const el = $('legend');
   el.innerHTML = '<button id="keytog" aria-label="Collapse key" title="Collapse key"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div id="keybody">' +
-    '<div class="k-row"><span class="emph-l">Focus</span><span class="emph" role="group" aria-label="Focus"><button data-e="all" class="on">All</button><button data-e="rail">Rail</button><button data-e="metro">Metro</button></span></div>' +
+    '<div class="k-row"><span class="emph-l">Focus</span><span class="emph" role="group" aria-label="Focus"><button data-e="all" class="on">All</button><button data-e="rail">Rail</button><button data-e="metro">Metro</button><button data-e="bus">Bus</button></span></div>' +
     '<div class="k-lines" id="klines"></div>' +
     '<div id="ebk" title="Added label: the GTFS feed does not mention eBART; this follows the E-prefix stop IDs."><svg width="22" height="6" viewBox="0 0 22 6"><path d="M1 3h20" stroke="#ffe45c" stroke-width="2" stroke-dasharray="5 3.5"/></svg><span>eBART &middot; transfer platform</span></div>' +
     '<button id="zones" title="Highlight Caltrain fare zones"><span>Fare zones</span><span class="zk">' + ZCOL.map((c, i) => '<b style="color:' + c + '">' + (i + 1) + '</b>').join('') + '</span></button></div>';
@@ -875,7 +912,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function boot() {
-  buildLegend(); markDay(); setPlay(true); $('speed').innerHTML = SPEEDS[speedIdx] + '&times;';
+  buildLegend(); __bus.mount(() => busOff, setBusOff); markDay(); setPlay(true); $('speed').innerHTML = SPEEDS[speedIdx] + '&times;';
   resize(); loadDay(); $('loading').remove();
   new ResizeObserver(() => { resize(); }).observe(wrap);
   new ResizeObserver(() => { const hr = hist.getBoundingClientRect(); hc.width = Math.round(hr.width * dpr); hc.height = Math.round(hr.height * dpr); drawHist(); }).observe(hist);

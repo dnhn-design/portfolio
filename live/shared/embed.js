@@ -202,7 +202,7 @@ window.__bus = (function () {
    oversized for a smaller focus, but nothing around it shifts), and the focus buttons never wrap. */
 (function () {
   const css = document.createElement('style');
-  css.textContent = '#legend .emph{flex-wrap:nowrap!important}#legend .emph button{white-space:nowrap;flex:1 0 0!important;padding:4px 12px!important}#legend .k-row{width:100%}#legend .k-row .emph{flex:1 1 auto}#keybody{grid-template-columns:minmax(0,100%)!important}html #legend .emph button.on,html #legend .emph button.on:hover{background:var(--chip)!important;color:var(--chip-fg)!important}#keybody{align-content:start!important;justify-content:flex-start;min-width:min(380px,100%)}';
+  css.textContent = '#legend .emph{flex-wrap:nowrap!important}#legend .emph button{white-space:nowrap;flex:1 0 0!important;padding:4px 12px!important}#legend .k-row{width:100%}#legend .k-row .emph{flex:1 1 auto}#keybody{grid-template-columns:minmax(0,100%)!important;width:max-content!important;min-width:min(300px,100%);max-width:min(420px,100%)}html #legend .emph button.on,html #legend .emph button.on:hover{background:var(--chip)!important;color:var(--chip-fg)!important}#keybody{align-content:start!important;justify-content:flex-start}';
   document.head.appendChild(css);
   let w = 0, h = 0, raf = 0, last = null;
   function lock() {
@@ -211,8 +211,7 @@ window.__bus = (function () {
     const kb = document.getElementById('keybody') || lg;
     if (kb !== last) { last = kb; kb.style.minWidth = w ? w + 'px' : ''; kb.style.minHeight = h ? h + 'px' : ''; }
     if (!kb.offsetWidth || !kb.offsetHeight) return;          // key is collapsed
-    const fl = Math.min(380, (lg.parentElement || document.body).clientWidth - 28);   // same minimum width on every map
-    const nw = Math.max(kb.offsetWidth, fl), nh = kb.offsetHeight;
+    const nw = kb.offsetWidth, nh = kb.offsetHeight;
     if (nw > w) { w = nw; kb.style.minWidth = w + 'px'; }
     if (nh > h) { h = nh; kb.style.minHeight = h + 'px'; }
   }

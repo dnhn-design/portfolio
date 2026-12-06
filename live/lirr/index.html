@@ -121,7 +121,7 @@ const days=D.trips.map(list=>{
   trips.forEach(tr=>{for(let m=Math.max(0,Math.ceil(tr.t0-.5));m+.5<=tr.t1&&m<TMAX;m++)hist[m]++;});
   return {trips,dep,hist,max:Math.max(...hist)};
 });
-const ZN=[['LIC\u2013Jamaica','#8A93A3'],['GCM\u2013Jamaica','#8A93A3'],['Penn\u2013Jamaica','#8A93A3'],['Brooklyn Shuttle','#8A93A3'],['Atlantic Branch','#8A93A3']], ZALL=31, AIR=[12,13,14], isAir=i=>AIR.includes(i);
+const ZN=[['LIC\u2013Jamaica','#8A93A3'],['GCM\u2013Jamaica','#8A93A3'],['Penn\u2013Jamaica','#8A93A3'],['Brooklyn Shuttle','#8A93A3'],['Atlantic Branch','#8A93A3']], ZALL=31, AIR=[12,13,14], isAir=i=>AIR.includes(i), AIRN={12:'Jamaica',13:'Howard Beach',14:'Terminals'};
 const shapeZ=new Int32Array(shapes.length), stopZ=new Int32Array(stops.length), zc=new Array(ZN.length).fill(0);
 days.forEach(d=>d.trips.forEach(T=>{if(!T.z)return;shapeZ[T.sh]|=T.z;T.st.forEach(p=>{stopZ[p.s]|=T.z;});}));
 const TERM={1:[22,21],2:[45],4:[18],8:[44],16:[44]}, shapeG=shapes.map(()=>({}));   // per shape and zone: the arc range between the city terminal and Jamaica (drawn gray in the City Zone)
@@ -165,7 +165,7 @@ function buildChips(){
   routes.forEach((r,i)=>{
     if(isAir(i)!==(mode==='air'))return;
     const b=document.createElement('button');
-    b.className='kb';b.style.setProperty('--c',r.col);b.innerHTML='<i></i>'+r.name;b.setAttribute('aria-pressed','false');
+    b.className='kb';b.style.setProperty('--c',r.col);b.innerHTML='<i></i>'+(AIRN[i]||r.name);b.setAttribute('aria-pressed','false');
     b.onclick=()=>setSelRoute(selRoute===i?-1:i);
     b.onmouseenter=()=>{b.title=counts[i]+' running';};
     box.appendChild(b);chipEls[i]=b;

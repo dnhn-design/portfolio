@@ -219,9 +219,10 @@ window.__bus = (function () {
   const start = () => {
     const lg = document.getElementById('legend'); if (!lg) return;
     new MutationObserver(kick).observe(lg, { childList: true, subtree: true });
-    window.addEventListener('resize', () => { w = h = 0; last = null; const kb = document.getElementById('keybody'); if (kb) { kb.style.minWidth = kb.style.minHeight = ''; } kick(); });
+    let rt = 0; window.addEventListener('resize', () => { w = h = 0; last = null; const kb = document.getElementById('keybody'); if (kb) { kb.style.minWidth = kb.style.minHeight = ''; } kick(); clearTimeout(rt); rt = setTimeout(prime, 250); });
     kick(); setTimeout(kick, 600);
     window.addEventListener('load', () => setTimeout(prime, 50));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { w = h = 0; last = null; setTimeout(prime, 80); });   // web fonts change text widths: measure every focus again once they are in
   };
   /* visit every focus once, out of sight, so the key already has the size of the largest one before anyone clicks */
   function prime() {

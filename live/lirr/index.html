@@ -127,7 +127,8 @@ days.forEach(d=>d.trips.forEach(T=>{if(!T.z)return;shapeZ[T.sh]|=T.z;T.st.forEac
 const TERM={1:[22,21],2:[45],4:[18],8:[44],16:[44]}, shapeG=shapes.map(()=>({}));   // per shape and zone: the arc range between the city terminal and Jamaica (drawn gray in the City Zone)
 days.forEach(d=>d.trips.forEach(T=>{if(!T.z)return;const j=T.st.find(p=>p.s===0);if(!j)return;
   for(const b in TERM){if(!(T.z&b))continue;const tp=T.st.find(p=>TERM[b].includes(p.s));if(!tp)continue;
-    const lo=Math.min(tp.arc,j.arc),hi=Math.max(tp.arc,j.arc),g=shapeG[T.sh][b];
+    const first=tp===T.st[0],last=tp===T.st[T.st.length-1];   // a trip's terminal runs to the very end of its shape (the stop arc stops short of the station)
+    const lo=tp.arc<j.arc?(first?-1:tp.arc):j.arc,hi=tp.arc<j.arc?j.arc:(last?1e18:tp.arc),g=shapeG[T.sh][b];
     if(!g)shapeG[T.sh][b]=[lo,hi];else{g[0]=Math.min(g[0],lo);g[1]=Math.max(g[1],hi);}}}));
 function stops_mark(stp,r){stp.forEach(p=>stops[p.s].rs.add(r));}
 stops.forEach(s=>{s.rs=[...s.rs].sort((a,b)=>a-b);s.hub=s.rs.length>=4;});
@@ -301,7 +302,7 @@ function draw(){
       if(hi<lo)return;
       ctx.beginPath();let on=false;
       for(let i=0;i<sh.n;i++){if(sh.cum[i]<lo-1e-9||sh.cum[i]>hi+1e-9){on=false;continue;}const x=sx(sh.wx[i]),y=sy(sh.wy[i]);on?ctx.lineTo(x,y):ctx.moveTo(x,y);on=true;}
-      if(zsel>=0){ctx.globalAlpha=.25;ctx.lineWidth=9;ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=4.2;}   // a picked zone chip highlights its gray stretch
+      if(zsel>=0){ctx.globalAlpha=.2;ctx.lineWidth=6;ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=3.4;}   // a picked zone chip highlights its gray stretch
       ctx.stroke();
     });
   }

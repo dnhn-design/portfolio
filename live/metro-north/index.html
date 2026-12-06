@@ -254,7 +254,7 @@ const tOn=tr=>!!((1<<tr.r)&vis)&&(tr.r!==9||sel!==9||hr===null||tr.b===hr);
 const hOn=o=>sel!==9||hr===null||!!(o.hr&&o.hr[hr]);
 function visMask(){return sel===null?0x7FE:sel===1?2:sel===2?4:sel===7?0x80:sel===8?0x100:sel===9?0x200:sel===10?0x400:(br?1<<br:0x78)}
 function computeFit(){
-  const fm=(sel===9||sel===10)?0x7FE:vis,vs=S.filter(s=>s.mask&fm);if(!vs.length)return;   // the connecting-bus views keep the whole-network frame: the route is highlighted and the rest dimmed, no zoom
+  const fm=0x7FE,vs=S.filter(s=>s.mask&fm);if(!vs.length)return;   // every selection keeps the whole-network frame: the line is highlighted and the rest dimmed, no zoom
   const bb=vs.reduce((b,s)=>({a:Math.min(b.a,s.x),b:Math.max(b.b,s.x),c:Math.min(b.c,s.y),d:Math.max(b.d,s.y)}),{a:1e9,b:-1e9,c:1e9,d:-1e9});
   const mr=$('#map').getBoundingClientRect(),W=mr.width,H=mr.height;
   const pt=44,pb=36,px=Math.max(54,W*.05),pr=px-14;

@@ -202,7 +202,7 @@ window.__bus = (function () {
    oversized for a smaller focus, but nothing around it shifts), and the focus buttons never wrap. */
 (function () {
   const css = document.createElement('style');
-  css.textContent = '#legend .emph{flex-wrap:nowrap!important}#legend .emph button{white-space:nowrap;flex:1 0 0!important;padding:4px 12px!important}#legend .k-row{width:100%}#keybody:has(>.k-note){display:flex!important;flex-direction:column}#keybody>.k-note{margin-top:auto}#legend .k-row .emph{flex:1 1 auto}#keybody{grid-template-columns:minmax(0,100%)!important;width:max-content!important;min-width:min(300px,100%);max-width:min(420px,100%)}html #legend .emph button.on,html #legend .emph button.on:hover{background:var(--chip)!important;color:var(--chip-fg)!important}#keybody{align-content:start!important;justify-content:flex-start}';
+  css.textContent = '#legend .emph{flex-wrap:nowrap!important}#legend .emph button{white-space:nowrap;flex:1 0 0!important;padding:4px 12px!important}#legend .k-row{width:100%}#keybody:has(>.k-note),#keybody:has(>#zones),#keybody:has(>.k-fare),#keybody:has(>#knote){display:flex!important;flex-direction:column}#keybody>.k-note,#keybody>#zones,#keybody>.k-fare,#keybody>#knote{margin-top:auto}#keybody>.k-fare~.k-note{margin-top:0}#legend .k-row .emph{flex:1 1 auto}#keybody{grid-template-columns:minmax(0,100%)!important;width:max-content!important;min-width:min(300px,100%);max-width:min(420px,100%)}html #legend .emph button.on,html #legend .emph button.on:hover{background:var(--chip)!important;color:var(--chip-fg)!important}#keybody{align-content:start!important;justify-content:flex-start}';
   document.head.appendChild(css);
   let w = 0, h = 0, raf = 0, last = null, primed = false;
   function lock() {

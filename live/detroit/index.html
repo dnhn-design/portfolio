@@ -393,7 +393,7 @@ function setLine(l) {
   const el = $('selchip');
   if (lineSel) { el.hidden = false; el.innerHTML = '<i style="background:' + lineSel.color + '"></i><span>' + esc(lineSel.name) + '</span><button aria-label="Clear line highlight">&times;</button>'; el.querySelector('button').onclick = () => setLine(null); }
   else { el.hidden = true; el.innerHTML = ''; }
-  if (lineSel && lineSel.ind !== undefined) flyTo(ind[lineSel.ind]);
+  /* picking a line only highlights it: no fly-to */
   markKey(); buildSub();
   if (selected >= 0 && lineSel && !lineSel.set.has(pats[trips[selected].p].r)) { selected = -1; showDetail(); }
 }

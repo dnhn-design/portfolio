@@ -271,8 +271,6 @@ function select(inst){
 function setRoute(route,at){
   S.route=route;S.routeAt=at||null;sig='';closePop();
   if(S.sel&&route&&trips[S.sel.trip].route!==route)S.sel=null;
-  if(route){const b=routeBox(route),m=24;   // bring the route into view only if it is not already
-    const inView=sx(b[0])>m&&sx(b[2])<W-m&&sy(b[1])>m&&sy(b[3])<H-m;if(!inView)flyToBox(b[0],b[1],b[2],b[3]);}
   S.dirty=true;
 }
 function pickRoute(line){            // click a line: its route; where several lines overlap, click again to step through them

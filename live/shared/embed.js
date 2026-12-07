@@ -168,13 +168,13 @@ window.__bus = (function () {
     off: false,
     grey() {
       const remap = !!document.querySelector('script[data-canvas="1"]'), light = document.documentElement.getAttribute('data-theme') === 'light';
-      return light && !remap ? 'rgba(70,85,110,0.2)' : 'rgba(140,158,186,' + (light ? 0.17 : 0.13) + ')';
+      return light && !remap ? 'rgba(70,85,110,0.08)' : 'rgba(140,158,186,' + (light ? 0.07 : 0.05) + ')';
     },
     hook(g) {   // while buses are hidden, a stroke of bus shapes comes out as the grey grid
       g.__bh = 1; const bp = g.beginPath, st = g.stroke;
       g.beginPath = function () { this.__bp = false; return bp.apply(this, arguments); };
       g.stroke = function () {
-        if (this.__bp && api.off) { this.save(); this.strokeStyle = api.grey(); this.lineWidth = Math.min(this.lineWidth, 1.15); this.setLineDash([]); st.apply(this, arguments); this.restore(); }
+        if (this.__bp && api.off) { this.save(); this.strokeStyle = api.grey(); this.lineWidth = Math.min(this.lineWidth, 0.9); this.setLineDash([]); st.apply(this, arguments); this.restore(); }
         else st.apply(this, arguments);
       };
     },

@@ -221,6 +221,7 @@ const stops = D.stops.map((s) => ({ n: s[0].replace(/ Platform \d+$/i, ''), lon:
 const ghost = D.ghost.map((a) => decode(a, 1e4));
 const counties = D.counties.map((c) => Object.assign({ id: c[0] }, decode(c[1], 1e4)));
 const rivers = D.rivers.map((c) => Object.assign({ n: c[0] }, decode(c[1], 1e4)));
+const CITIES = [['Minneapolis', 44.9778, -93.2650, 0, 'right', -26, -18], ['Saint Paul', 44.9537, -93.0900, 0, 'left', 16, 20], ['Bloomington', 44.8408, -93.2983, 1], ['Maple Grove', 45.0725, -93.4558, 1], ['Burnsville', 44.7677, -93.2777, 1], ['Woodbury', 44.9239, -92.9594, 1], ['Eden Prairie', 44.8547, -93.4708, 1], ['Blaine', 45.1608, -93.2349, 1], ['Anoka', 45.1977, -93.3872, 2], ['Big Lake', 45.3336, -93.7461, 2], ['Hopkins', 44.9249, -93.4630, 2], ['Roseville', 45.0061, -93.1566, 2], ['Apple Valley', 44.7319, -93.2177, 2]].map((c) => ({ n: c[0], X: mx(c[2]), Y: my(c[1]), t: c[3], al: c[4] || 'center', dx: c[5] || 0, dy: c[6] || 0 }));
 const countyLabel = [];
 { const best = {};
   counties.forEach((c) => { if (COUNTY[c.id] && (!best[c.id] || c.n > best[c.id].n)) best[c.id] = c; });
@@ -381,6 +382,12 @@ function drawBase() {
   g.beginPath(); ghost.forEach((r) => path(g, r)); g.strokeStyle = 'rgba(' + TH.ghost + ',' + ((TH.ghostA + Math.max(0, z) * 0.025) * (lineSel ? 0.5 : 1)) + ')'; g.lineWidth = lw(0.7); g.stroke();
   g.font = '500 11px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = TH.cLabel;
   countyLabel.forEach((c) => { const x = SX(c.X), y = SY(c.Y); if (x > 0 && x < W && y > 0 && y < H) g.fillText(letterSpace(c.n), x, y); });
+  CITIES.forEach((c) => {   // city names: the two big ones always, the rest as you zoom in
+    if (c.t === 1 && z < 0.4) return; if (c.t === 2 && z < 1.2) return;
+    const x = SX(c.X), y = SY(c.Y); if (x < 0 || x > W || y < 0 || y > H) return;
+    g.font = (c.t ? '600 12px' : '700 15px') + ' Inter, sans-serif'; g.textAlign = c.al; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = TH.bg; g.strokeText(c.n, x + c.dx, y + c.dy); g.fillStyle = TH.light ? 'rgba(35,48,70,0.9)' : 'rgba(210,220,236,0.9)'; g.fillText(c.n, x + c.dx, y + c.dy);
+  });
+  g.font = '500 11px Inter, sans-serif'; g.textAlign = 'center';
   const dim = !!lineSel, hl = [];
   shapeOrder.forEach((si) => {
     const gi = shapeGroup.get(si), s = shapes[si], rs = shapeRoutes.get(si);

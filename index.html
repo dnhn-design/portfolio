@@ -103,8 +103,12 @@ button.sbg:hover,button.sbg.hl{color:var(--live)}
 .pin.ca.hl .dot,.pin.ca:hover .dot{fill:var(--live)}
 .pin:hover .dot,.pin[aria-pressed=true] .dot{r:13}
 /* cities with only bus or BRT service: a ring instead of a filled dot */
-.pin.bo .dot{fill:transparent;stroke:var(--accent);stroke-width:3.5}
+/* outlined dot: same outer size as the solid dot (solid shows r-1.5; ring outer = r + stroke/2) */
+.pin.bo .dot{fill:transparent;stroke:var(--accent);stroke-width:4.5;r:6.25px}
+.pin.bo:hover .dot,.pin.bo[aria-pressed=true] .dot{r:9.25px}
+.pin.bo.hl .dot{r:11.25px}
 .pin.bo.hl .dot,.pin.bo:hover .dot,.pin.bo[aria-pressed=true] .dot{fill:transparent;stroke:var(--live)}
+@media (max-width:700px){.pin.bo .dot{r:9.25px}.pin.bo:hover .dot,.pin.bo[aria-pressed=true] .dot{r:12.25px}.pin.bo.hl .dot{r:11.25px}}
 .pin:focus{outline:none}
 .pin:focus-visible .dot{stroke:var(--ink)}
 

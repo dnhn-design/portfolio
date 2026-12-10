@@ -1,0 +1,617 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Milwaukee Live Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: full-bleed canvas map, right-hand roster, transport bar underneath. Dark default, light toggle. */
+:root {
+  --bg: #0a0d13; --panel: #0c1017; --line: #161d28; --line-2: #212a38;
+  --fg: #e8edf4; --mute: #8590a0; --dim: #5c6879;
+  --chip: #e9edf3; --chip-fg: #0c1017;
+  --glass: #0c1017ee; --glass-2: #131a25; --hover: #10161f; --sel: #131b27; --detail: #0f151e; --soft: #ffffff14;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #eef1f5; --panel: #ffffff; --line: #e1e6ed; --line-2: #cfd7e2;
+  --fg: #141b26; --mute: #596475; --dim: #8892a2;
+  --chip: #141b26; --chip-fg: #ffffff;
+  --glass: #ffffffee; --glass-2: #eef2f7; --hover: #f2f5f9; --sel: #e9eef5; --detail: #f5f7fa; --soft: #0000000f;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font: 400 14px/1.35 var(--sans);
+  font-variant-numeric: tabular-nums; overflow: hidden; -webkit-font-smoothing: antialiased;
+}
+button { font-family: var(--sans); }
+#app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 18vw, 300px); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "map side" "bar bar"; }
+#mapwrap { grid-area: map; position: relative; min-width: 0; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; background: var(--bg); }
+#mapwrap.drag { cursor: grabbing; }
+#mapwrap.ptr { cursor: pointer; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#side { grid-area: side; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; min-width: 0; padding-right: env(safe-area-inset-right, 0px); }
+#head { padding: 14px 16px 8px; display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; min-width: 0; }
+#count { font: 500 28px/1 var(--sans); letter-spacing: -0.02em; }
+#head .lbl { color: var(--mute); font-size: 12.5px; }
+#head .tag { margin-left: auto; font: 500 9px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+#selchip { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; min-width: 0; }
+#selchip[hidden] { display: none; }
+#selchip i { width: 18px; height: 3px; border-radius: 2px; flex: none; }
+#selchip span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#selchip button { flex: none; background: var(--soft); border: 0; color: var(--mute); border-radius: 50%; width: 20px; height: 20px; cursor: pointer; line-height: 1; font-size: 14px; padding: 0; }
+#selchip button:hover { color: var(--fg); }
+#list { flex: 1; overflow-y: auto; min-height: 0; padding: 0 0 8px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.row { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 0 4px; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 5px 16px; cursor: pointer; align-items: baseline; border-left: 2px solid transparent; }
+.row:hover { background: var(--hover); }
+.row.sel { background: var(--sel); border-left-color: var(--c, #fff); }
+.row:focus-visible { outline: 1px solid #5d7fa6; outline-offset: -1px; }
+.row .no { font: 500 11.5px var(--sans); color: var(--c); }
+.row .to { font-size: 13px; font-weight: 500; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .ln { color: var(--mute); font-size: 11.5px; grid-column: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { padding: 20px 16px; color: var(--mute); font-size: 12.5px; }
+#detail { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--detail); padding: 10px 16px 9px; max-height: 46%; overflow-y: auto; flex: none; scrollbar-width: thin; }
+#detail[hidden] { display: none; }
+#detail .t { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+#detail .tt { flex: 1; min-width: 0; }
+#detail .tt b { display: block; font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+#detail .tt span { display: block; color: var(--mute); font-size: 11.5px; overflow-wrap: anywhere; }
+#detail .x { flex: none; background: none; border: 0; color: var(--mute); font-size: 18px; cursor: pointer; line-height: 1; padding: 0 2px; }
+#detail .x:hover { color: var(--fg); }
+#stops { list-style: none; margin: 9px 0 0; padding: 0; display: grid; gap: 4px; }
+#stops li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px; font-size: 11.5px; color: var(--mute); align-items: baseline; }
+#stops li.nx { color: var(--fg); }
+#stops li .tm { white-space: nowrap; }
+#stops li .nm { overflow-wrap: anywhere; }
+#legend { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); bottom: 14px; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; max-width: calc(100% - 28px); max-height: calc(100% - 100px); font-size: 11.5px; color: var(--mute); pointer-events: none; }
+#keybody { pointer-events: auto; width: min(300px, 100%); max-height: 100%; overflow-y: auto; min-height: 0; background: var(--glass); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px; display: grid; gap: 8px; scrollbar-width: thin; backdrop-filter: blur(6px); }
+#legend.min #keybody { display: none; }
+#legend button { pointer-events: auto; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; border-radius: 6px; }
+#legend button:hover { background: var(--soft); }
+#legend #keytog { flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line-2); border-radius: 8px; color: var(--mute); }
+#legend #keytog:hover { color: var(--fg); }
+#legend #keytog svg { transition: transform .2s; }
+#legend.min #keytog svg { transform: rotate(180deg); }
+.k-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.emph-l { flex: none; color: var(--dim); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; }
+.emph { display: flex; flex: 1; min-width: 0; gap: 2px; padding: 2px; border: 1px solid var(--line-2); border-radius: 7px; background: var(--bg); }
+#legend .emph button { flex: 1 1 auto; min-width: 0; padding: 4px 12px; border-radius: 5px; font-size: 11px; color: var(--mute); text-align: center; white-space: nowrap; }
+#legend .emph button.on { background: var(--chip); color: var(--chip-fg); }
+.k-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 4px; }
+.k-lines button { display: flex; align-items: center; gap: 7px; padding: 5px 6px; text-align: left; min-width: 0; }
+.k-lines button span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#legend .k-lines i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: block; flex: none; }
+#legend .k-lines button.act { background: var(--soft); color: var(--fg); }
+.k-note { color: var(--dim); font-size: 10.5px; line-height: 1.35; width: 0; min-width: 100%; }
+#zoomc button.zb { font: 600 9px var(--sans); letter-spacing: .02em; }
+html #keybody { min-width: min(320px, calc(100vw - 28px)) !important; }
+.k-fare { border-top: 1px solid var(--line); padding: 7px 2px 0; display: grid; gap: 3px; font-size: 11px; color: var(--mute); }
+.k-fare .fr { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
+.k-fare .fr span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.k-fare .fr b { font-weight: 500; color: var(--fg); white-space: nowrap; }
+.k-fare .fh { color: var(--dim); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; }
+.k-fare .fs { color: var(--dim); font-size: 10.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.k-fare a { color: var(--mute); }
+#sublegend { position: absolute; left: calc(max(14px, env(safe-area-inset-left, 0px)) + 36px); top: 14px; max-width: calc(100% - 190px); display: flex; gap: 4px; flex-wrap: wrap; }
+#sublegend[hidden] { display: none; }
+#sublegend button { background: var(--glass); border: 1px solid var(--line-2); color: var(--mute); font: 500 11px var(--sans); padding: 4px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+#sublegend button:hover { color: var(--fg); }
+#sublegend button.on { background: var(--c); border-color: var(--c); color: #0a0d13; }
+#zoomc { position: absolute; top: 14px; left: max(14px, env(safe-area-inset-left, 0px)); display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+#zoomc button, #themebtn { background: var(--glass); border: 0; color: var(--mute); font: 400 16px var(--sans); cursor: pointer; padding: 0; }
+#zoomc button { width: 26px; height: 24px; }
+#zoomc button:hover, #themebtn:hover { color: var(--fg); background: var(--glass-2); }
+#themebtn { position: absolute; top: 14px; right: max(14px, env(safe-area-inset-right, 0px)); width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 8px; }
+#tip { position: absolute; left: 0; top: 0; pointer-events: none; background: var(--glass); border: 1px solid var(--line-2); border-radius: 7px; padding: 5px 9px; font-size: 12px; color: var(--fg); width: max-content; max-width: min(260px, 70%); z-index: 5; box-shadow: 0 6px 24px #0006; overflow-wrap: anywhere; }
+#tip[hidden] { display: none; }
+#tip .s { color: var(--mute); font-size: 11px; margin-top: 2px; }
+#bar { grid-area: bar; border-top: 1px solid var(--line); background: var(--bg); display: flex; align-items: center; gap: 16px; padding: 8px max(20px, env(safe-area-inset-right, 0px)) calc(9px) max(20px, env(safe-area-inset-left, 0px)); min-width: 0; }
+#play { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--chip); color: var(--chip-fg); cursor: pointer; display: grid; place-items: center; flex: none; padding: 0; }
+#play:focus-visible, .seg button:focus-visible, #speed:focus-visible, #themebtn:focus-visible { outline: 2px solid #5d7fa6; outline-offset: 2px; }
+#clock { font: 500 26px/1 var(--sans); letter-spacing: -0.02em; white-space: nowrap; flex: none; }
+#clock small { font-size: 14px; color: var(--mute); font-weight: 500; margin-left: 4px; letter-spacing: 0; }
+#clock em { font: 400 11px var(--sans); color: var(--dim); margin-left: 8px; font-style: normal; }
+#speed { background: none; border: 0; font: 500 12.5px var(--sans); color: var(--mute); cursor: pointer; padding: 6px 4px; flex: none; min-width: 40px; text-align: center; }
+#speed:hover { color: var(--fg); }
+#hist { position: relative; flex: 1 1 120px; height: 36px; min-width: 100px; cursor: ew-resize; touch-action: none; }
+.seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); flex: none; }
+.seg button { border: 0; background: none; color: var(--mute); font: 500 12.5px var(--sans); padding: 6px 13px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.seg button.on { background: var(--chip); color: var(--chip-fg); }
+.seg button:not(.on):hover { color: var(--fg); }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); }
+@media (max-width: 820px) {
+  #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 34%) auto; grid-template-areas: "map" "side" "bar"; }
+  #side { border-left: 0; border-top: 1px solid var(--line); padding-right: 0; }
+  #head { padding: 10px max(16px, env(safe-area-inset-left, 0px)) 6px max(16px, env(safe-area-inset-right, 0px)); }
+  .row { padding: 7px max(16px, env(safe-area-inset-right, 0px)) 7px max(16px, env(safe-area-inset-left, 0px)); grid-template-columns: 54px minmax(0, 1fr); }
+  .row .to { font-size: 14.5px; }
+  #detail { padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); max-height: 60%; }
+  #bar { flex-wrap: wrap; gap: 8px 12px; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
+  #play { width: 44px; height: 44px; }
+  #clock { font-size: 26px; }
+  #clock em { display: none; }
+  #hist { order: 5; flex: 1 0 100%; height: 34px; }
+  .seg { margin-left: auto; }
+  .seg button { padding: 8px 12px; font-size: 14px; }
+  #legend { bottom: 8px; max-height: calc(100% - 70px); }
+  #sublegend { max-width: calc(100% - 100px); top: 48px; left: max(14px, env(safe-area-inset-left, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+</style>
+<script src="../shared/embed.js"></script>
+<script src="../shared/labels.js"></script>
+<script src="../shared/native-theme.js" data-default="dark"></script>
+
+<div id="app">
+  <div id="mapwrap">
+    <canvas id="base"></canvas>
+    <canvas id="live"></canvas>
+    <div id="zoomc"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="zfit" aria-label="Reset view">&#8962;</button></div>
+    <div id="sublegend" hidden></div>
+    <button id="themebtn" aria-label="Toggle light or dark theme"></button>
+    <div id="legend"></div>
+    <div id="tip" hidden></div>
+    <div id="loading">Loading schedule&hellip;</div>
+  </div>
+  <aside id="side">
+    <div id="head"><span id="count">0</span><span class="lbl">running</span><span class="tag">Scheduled</span><div id="selchip" hidden></div></div>
+    <div id="detail" hidden></div>
+    <div id="list" role="list"></div>
+  </aside>
+  <div id="bar">
+    <button id="play" aria-label="Pause"></button>
+    <div id="clock">8:15<small>AM</small><em>CT</em></div>
+    <button id="speed" title="Change speed">120&times;</button>
+    <div id="hist" aria-label="Service over the day. Drag to change time."><canvas></canvas></div>
+    <div class="seg" id="days" role="group" aria-label="Day type">
+      <button data-d="wkd">Weekday</button><button data-d="sat">Sat</button><button data-d="sun">Sun</button>
+    </div>
+  </div>
+</div>
+
+<script id="data" type="application/json">{"routes":[{"id":"TL-9","s":"F","l":"The Hop F-Line (Seasonal Festival Line)","m":"rail","c":"8B3FD9","g":"F","gl":"F-Line (Seasonal)"},{"id":"TL-4","s":"L","l":"The Hop L-Line (Lakefront)","m":"rail","c":"7FA02B","g":"L","gl":"L-Line"},{"id":"TL-7","s":"M","l":"The Hop M-Line (Downtown)","m":"rail","c":"3A81DE","g":"M","gl":"M-Line"}],"shapes":[[-8790682,4303509,9,0,21,1,40,3,-3,26,-2,18,-2,18,-2,18,-3,36,-1,6,-2,23,-2,13,-4,39,-1,7,-5,36,62,2,64,5,93,4,32,1,73,5,51,3,126,9,69,3,5,0,4,0,6,-1,6,-1,3,0,31,-7,21,-4,13,-3,6,-2,4,-2,6,-1,-38,-97,-46,-1,-58,-3,-26,-2,-83,-4,-16,-1,-19,-3,-64,-3,-17,-1,-47,-3,-17,-1,-58,-2,-16,0,-31,-1,-63,-4,-22,0,-40,-3,-2,23,-2,13,-4,39,-1,7,-5,36,-2,17,-3,26,-2,24,-2,15,-3,21,-3,22,-1,15,-6,54,0,2,-5,48,-8,67,-6,56,-4,33,-12,104,-125,-7,10,-103,4,-36,5,-54,7,-65,4,-36,5,-46,-2,-41,3,-33,10,-90,9,-12,5,-37,1,-16,4,-29,2,-14,0,-10,2,-24,0,-8,2,-11,0,-8,2,-20,1,-4,1,-6,1,-9,2,-22,-5,-11,16,0,19,2,12,1,19,1],[-8791609,4303504,2,0,-1,-38,25,0,25,0,20,0,26,0,51,-1,25,0,49,0,46,1,4,0,6,0,6,-3,10,-1,15,0,41,1,27,1,28,1,5,0,29,2,50,2,14,1,15,1,15,2,19,3,29,3,24,3,39,4,11,1,1,1,4,0,7,1,20,4,13,3,11,1,2,0,21,1,52,3,75,4,16,0,19,2,12,1,19,1,9,0,21,1,40,3,-3,26,-2,18,-2,18,-2,18,-3,36,-1,6,-2,23,-2,13,-4,39,-1,7,-5,36,-2,17,-3,26,-2,24,-2,15,-3,21,-3,22,-1,15,-6,54,0,2,-5,48,-8,67,-6,56,-3,33,-6,46,-5,44,31,1,16,1,5,0,13,0,11,1,7,0,15,1,27,2,25,1,22,1,19,1,12,2,15,1,34,-1,0,36,-9,85,-13,116,-5,45,-2,72,0,21,0,20,4,165,91,2,-1,0,28,0,65,-1,63,-1,125,-2,37,0,6,0,29,0,25,-1,29,1,145,-1,52,0,79,0,42,-6,13,-7,17,-9,3,-1,1,1,-20,9,-14,8,-42,5,-79,0,-52,0,-145,1,-30,0,-24,0,-29,0,-6,0,-37,0,-125,2,-63,1,-65,1,-55,1,-45,0,-21,0,-1,-20,0,-7,0,-5,-1,-12,-1,-70,0,-8,-2,-72,0,-8,1,-42,1,-24,0,-8,3,-22,9,-96,5,-48,7,-53,1,-13,4,-21,1,-20,-22,0,-36,0,-25,-2,-25,-2,-16,0,-18,-1,-6,-1,-42,-2,-34,-2,-28,-2,-63,-7,-49,-1,-16,-1,1,-13,8,-67,2,-20,5,-36,5,-54,7,-65,4,-36,5,-46,5,-41,3,-31,1,-2,9,-89,5,-34,2,-16,1,-16,4,-29,2,-14,0,-10,2,-24,0,-8,2,-11,0,-8,2,-20,1,-4,1,-6,1,-9,2,-22,-5,-11,-73,-3,-54,-4,-21,-1,-2,0,-11,-1,-13,-3,-22,1,-6,0,-4,0,-2,-1,-18,-1,-15,-2,-41,-4,-28,-4,-19,-2,-30,-3,-14,0,-18,0,-10,0,-21,-1,-25,-1,-42,-3,-32,-2,-34,-1,-12,0,-9,-1,-7,-2,-6,0,-4,0,-46,-1,-49,0,-25,0,-51,1,-26,0,-20,0,-25,0,-25,0,-1,28,0,10],[-8791609,4303504,2,0,-1,-38,25,0,25,0,20,0,26,0,51,-1,25,0,49,0,46,1,4,0,6,0,6,-3,10,-1,15,0,41,1,27,1,28,1,5,0,29,2,50,2,14,1,15,1,15,2,19,3,29,3,24,3,39,4,11,1,1,1,4,0,7,1,20,4,13,3,11,1,2,0,21,1,52,3,75,4,16,0,19,2,12,1,19,1,9,0,21,1,40,3,-3,26,-2,18,-2,18,-2,18,-3,36,-1,6,-2,23,-2,13,-4,39,-1,7,-5,36,62,2,64,5,93,4,32,1,73,5,51,3,126,9,69,3,5,0,4,0,6,-1,6,-1,3,0,31,-7,21,-4,13,-3,6,-2,4,-2,6,-1,-38,-97,-46,-1,-58,-3,-26,-2,-83,-4,-16,-1,-19,-3,-64,-3,-17,-1,-47,-3,-17,-1,-58,-2,-16,0,-31,-1,-63,-4,-22,0,-40,-3,-2,23,-2,13,-4,39,-1,7,-5,36,-2,17,-3,26,-2,24,-2,15,-3,21,-3,22,-1,15,-6,54,0,2,-5,48,-8,67,-6,56,-3,33,-6,46,-5,44,31,1,16,1,5,0,13,0,11,1,7,0,15,1,27,2,25,1,22,1,19,1,12,2,15,1,34,-1,0,36,-9,85,-13,116,-5,45,-2,72,0,21,0,20,4,165,91,2,-1,0,28,0,65,-1,63,-1,125,-2,37,0,6,0,29,0,25,-1,29,1,145,-1,52,0,79,0,42,-6,13,-7,17,-9,3,-1,1,1,-20,9,-14,8,-42,5,-79,0,-52,0,-145,1,-30,0,-24,0,-29,0,-6,0,-37,0,-125,2,-63,1,-65,1,-55,1,-45,0,-21,0,-1,-20,0,-7,0,-5,-1,-12,-1,-70,0,-8,-2,-72,0,-8,1,-42,1,-24,0,-8,3,-22,9,-96,5,-48,7,-53,1,-13,4,-21,1,-20,-22,0,-36,0,-25,-2,-25,-2,-16,0,-18,-1,-6,-1,-42,-2,-34,-2,-28,-2,-63,-7,-49,-1,-16,-1,1,-13,8,-67,2,-20,5,-36,5,-54,7,-65,4,-36,5,-46,5,-41,3,-31,1,-2,9,-89,5,-34,2,-16,1,-16,4,-29,2,-14,0,-10,2,-24,0,-8,2,-11,0,-8,2,-20,1,-4,1,-6,1,-9,2,-22,-5,-11,-73,-3,-54,-4,-21,-1,-2,0,-11,-1,-13,-3,-22,1,-6,0,-4,0,-2,-1,-18,-1,-15,-2,-41,-4,-28,-4,-19,-2,-30,-3,-14,0,-18,0,-10,0,-21,-1,-25,-1,-42,-3,-32,-2,-34,-1,-12,0,-9,-1,-7,-2,-6,0,-4,0,-46,-1,-49,0,-25,0,-51,1,-26,0,-20,0,-25,0,-25,0,-1,28,0,10]],"stops":[["Historic Third Ward",43.03503,-87.90681,[0,1,2]],["Michigan at Jackson",43.03761,-87.9042,[0,1]],["Lakefront",43.03725,-87.89977,[0,1]],["Clybourn at Jefferson",43.03643,-87.90453,[0,1]],["Wisconsin Avenue",43.03835,-87.90641,[0,1,2]],["City Hall",43.04154,-87.90671,[0,1,2]],["City Hall",43.04148,-87.90802,[0,1,2]],["Wisconsin Avenue",43.03838,-87.90768,[0,1,2]],["Intermodal Station",43.03505,-87.9161,[0,2]],["St. Paul at Plankinton",43.03459,-87.9117,[0,2]],["Cathedral Square",43.04257,-87.90502,[0,2]],["Jackson at Juneau",43.04608,-87.9046,[0,2]],["Ogden/Jackson",43.04809,-87.90377,[0,2]],["Ogden at Astor",43.04807,-87.9,[0,2]],["Burns Commons",43.04783,-87.89624,[0,2]],["Ogden/Jackson",43.04773,-87.90475,[0,2]],["Jackson at Juneau",43.04541,-87.90476,[0,2]],["Historic Third Ward",43.03504,-87.90824,[0,2]]],"pats":[[1,0,"Wisconsin Avenue",[0,1,2,3,4,5,6,7],[0,300,480,600,720,840,960,1080],[0,300,480,600,720,840,960,1080],[1,502,922,1358,1719,2073,2404,2747]],[2,1,"Intermodal Station",[8,9,0,4,5,10,11,12,13,14,13,15,16,10,6,7,17,9,8],[0,0,0,0,0,0,0,0,0,0,120,240,360,480,600,720,840,960,1080],[0,0,0,0,0,0,0,0,0,0,120,240,360,480,600,720,840,960,1080],[0,401,803,1216,1570,1827,2267,2568,2877,3192,3512,3943,4199,4550,4923,5269,5698,5965,6382]],[2,1,"Intermodal Station",[8,9,0,4,5,10,11,12,13,14,13,15,16,10,6,7,17,9,8],[0,120,240,360,480,540,660,780,900,1200,1320,1440,1560,1680,1800,1920,2040,2160,2280],[0,120,240,360,480,540,660,780,900,1200,1320,1440,1560,1680,1800,1920,2040,2160,2280],[0,401,803,1216,1570,1827,2267,2568,2877,3192,3512,3943,4199,4550,4923,5269,5698,5965,6382]],[2,1,"Intermodal Station",[8,9,0,4,5,10,11,12,13,14,13,15,16,10,6,7,17,9,8],[0,120,240,360,480,540,660,780,900,1140,1140,1140,1140,1140,1140,1140,1140,1140,1140],[0,120,240,360,480,540,660,780,900,1140,1140,1140,1140,1140,1140,1140,1140,1140,1140],[0,401,803,1216,1570,1827,2267,2568,2877,3192,3512,3943,4199,4550,4923,5269,5698,5965,6382]],[2,1,"Intermodal Station",[8,9,0,4,5,10,11,12,13,14,13,15,16,10,6,7,17,9,8],[0,120,240,360,480,540,660,780,900,1140,1260,1440,1560,1680,1860,1980,2100,2280,2400],[0,120,240,360,480,540,660,780,900,1140,1260,1440,1560,1680,1860,1980,2100,2280,2400],[0,401,803,1216,1570,1827,2267,2568,2877,3192,3512,3943,4199,4550,4923,5269,5698,5965,6382]],[0,2,"Intermodal Station",[8,9,0,1,2,3,4,5,10,11,12,13,14,13,15,16,10,6,7,17,9,8],[0,60,180,300,420,540,660,780,840,960,1020,1080,1140,1200,1320,1380,1440,1560,1620,1740,1800,1920],[0,80,200,320,440,560,680,800,860,980,1040,1100,1160,1220,1340,1400,1460,1580,1640,1760,1820,1920],[1,401,802,1304,1680,2160,2522,2875,3130,3573,3875,4183,4496,4817,5248,5505,5855,6229,6574,7001,7288,7687]]],"trips":{"wkd":[[0,18000,""],[1,18000,""],[2,18000,""],[5,18000,""],[0,19200,""],[2,19200,""],[5,19200,""],[0,20400,""],[2,20400,""],[5,20400,""],[0,21600,""],[2,21600,""],[5,21600,""],[0,22800,""],[2,22800,""],[5,22800,""],[0,24000,""],[2,24000,""],[5,24000,""],[0,25200,""],[2,25200,""],[5,25200,""],[0,26400,""],[2,26400,""],[5,26400,""],[0,27600,""],[2,27600,""],[5,27600,""],[0,28800,""],[2,28800,""],[5,28800,""],[0,30000,""],[2,30000,""],[5,30000,""],[0,31200,""],[2,31200,""],[5,31200,""],[0,32400,""],[2,32400,""],[5,32400,""],[0,33600,""],[2,33600,""],[5,33600,""],[0,34800,""],[2,34800,""],[5,34800,""],[0,36000,""],[2,36000,""],[5,36000,""],[0,37200,""],[2,37200,""],[5,37200,""],[0,38400,""],[2,38400,""],[5,38400,""],[0,39600,""],[2,39600,""],[5,39600,""],[0,40800,""],[2,40800,""],[5,40800,""],[0,42000,""],[2,42000,""],[5,42000,""],[0,43200,""],[2,43200,""],[5,43200,""],[0,44400,""],[2,44400,""],[5,44400,""],[0,45600,""],[2,45600,""],[5,45600,""],[0,46800,""],[2,46800,""],[5,46800,""],[0,48000,""],[2,48000,""],[5,48000,""],[0,49200,""],[2,49200,""],[5,49200,""],[0,50400,""],[2,50400,""],[5,50400,""],[0,51600,""],[2,51600,""],[5,51600,""],[0,52800,""],[2,52800,""],[5,52800,""],[0,54000,""],[2,54000,""],[5,54000,""],[0,55200,""],[2,55200,""],[5,55200,""],[0,56400,""],[2,56400,""],[5,56400,""],[0,57600,""],[2,57600,""],[5,57600,""],[0,58800,""],[2,58800,""],[5,58800,""],[0,60000,""],[2,60000,""],[5,60000,""],[0,61200,""],[2,61200,""],[5,61200,""],[0,62400,""],[2,62400,""],[5,62400,""],[0,63600,""],[2,63600,""],[5,63600,""],[0,64800,""],[2,64800,""],[5,64800,""],[0,66000,""],[2,66000,""],[5,66000,""],[0,67200,""],[2,67200,""],[5,67200,""],[0,68400,""],[2,68400,""],[5,68400,""],[0,69600,""],[2,69600,""],[5,69600,""],[0,70800,""],[2,70800,""],[5,70800,""],[0,72000,""],[2,72000,""],[5,72000,""],[0,73200,""],[2,73200,""],[5,73200,""],[0,74400,""],[2,74400,""],[5,74400,""],[0,75600,""],[2,75600,""],[5,75600,""],[0,76800,""],[2,76800,""],[5,76800,""],[0,78000,""],[2,78000,""],[5,78000,""],[0,79200,""],[2,79200,""],[5,79200,""],[0,80400,""],[2,80400,""],[5,80400,""],[0,81600,""],[2,81600,""],[5,81600,""],[0,82800,""],[2,82800,""],[5,82800,""],[0,84000,""],[2,84000,""],[5,84000,""],[3,85200,""],[5,85200,""]],"sat":[[0,25200,""],[2,25200,""],[1,25200,""],[5,25200,""],[0,26400,""],[2,26400,""],[5,26400,""],[0,27600,""],[2,27600,""],[5,27600,""],[0,28800,""],[2,28800,""],[5,28800,""],[0,30000,""],[2,30000,""],[5,30000,""],[0,31200,""],[2,31200,""],[5,31200,""],[0,32400,""],[2,32400,""],[5,32400,""],[0,33600,""],[2,33600,""],[5,33600,""],[0,34800,""],[2,34800,""],[5,34800,""],[0,36000,""],[2,36000,""],[5,36000,""],[0,37200,""],[2,37200,""],[5,37200,""],[0,38400,""],[2,38400,""],[5,38400,""],[0,39600,""],[2,39600,""],[5,39600,""],[0,40800,""],[2,40800,""],[5,40800,""],[0,42000,""],[2,42000,""],[5,42000,""],[0,43200,""],[2,43200,""],[5,43200,""],[0,44400,""],[2,44400,""],[5,44400,""],[0,45600,""],[2,45600,""],[5,45600,""],[0,46800,""],[2,46800,""],[5,46800,""],[0,48000,""],[2,48000,""],[5,48000,""],[0,49200,""],[2,49200,""],[5,49200,""],[0,50400,""],[2,50400,""],[5,50400,""],[0,51600,""],[2,51600,""],[5,51600,""],[0,52800,""],[2,52800,""],[5,52800,""],[0,54000,""],[2,54000,""],[5,54000,""],[0,55200,""],[2,55200,""],[5,55200,""],[0,56400,""],[2,56400,""],[5,56400,""],[0,57600,""],[2,57600,""],[5,57600,""],[0,58800,""],[2,58800,""],[5,58800,""],[0,60000,""],[2,60000,""],[5,60000,""],[0,61200,""],[2,61200,""],[5,61200,""],[0,62400,""],[2,62400,""],[5,62400,""],[0,63600,""],[2,63600,""],[5,63600,""],[0,64800,""],[2,64800,""],[5,64800,""],[0,66000,""],[2,66000,""],[5,66000,""],[0,67200,""],[2,67200,""],[5,67200,""],[0,68400,""],[2,68400,""],[5,68400,""],[0,69600,""],[2,69600,""],[5,69600,""],[0,70800,""],[2,70800,""],[5,70800,""],[0,72000,""],[2,72000,""],[5,72000,""],[0,73200,""],[2,73200,""],[5,73200,""],[0,74400,""],[2,74400,""],[5,74400,""],[0,75600,""],[2,75600,""],[5,75600,""],[0,76800,""],[2,76800,""],[5,76800,""],[0,78000,""],[2,78000,""],[5,78000,""],[0,79200,""],[2,79200,""],[5,79200,""],[0,80400,""],[2,80400,""],[5,80400,""],[0,81600,""],[2,81600,""],[5,81600,""],[0,82800,""],[2,82800,""],[5,82800,""],[0,84000,""],[2,84000,""],[5,84000,""],[3,85200,""],[5,85200,""]],"sun":[[0,25200,""],[2,25200,""],[1,25200,""],[5,25200,""],[0,26400,""],[2,26400,""],[5,26400,""],[0,27600,""],[2,27600,""],[5,27600,""],[0,28800,""],[2,28800,""],[5,28800,""],[0,30000,""],[2,30000,""],[5,30000,""],[0,31200,""],[2,31200,""],[5,31200,""],[0,32400,""],[2,32400,""],[5,32400,""],[0,33600,""],[2,33600,""],[5,33600,""],[0,34800,""],[2,34800,""],[5,34800,""],[0,36000,""],[2,36000,""],[5,36000,""],[0,37200,""],[2,37200,""],[5,37200,""],[0,38400,""],[2,38400,""],[5,38400,""],[0,39600,""],[2,39600,""],[5,39600,""],[0,40800,""],[2,40800,""],[5,40800,""],[0,42000,""],[2,42000,""],[5,42000,""],[0,43200,""],[2,43200,""],[5,43200,""],[0,44400,""],[2,44400,""],[5,44400,""],[0,45600,""],[2,45600,""],[5,45600,""],[0,46800,""],[2,46800,""],[5,46800,""],[0,48000,""],[2,48000,""],[5,48000,""],[0,49200,""],[2,49200,""],[5,49200,""],[0,50400,""],[2,50400,""],[5,50400,""],[0,51600,""],[2,51600,""],[5,51600,""],[0,52800,""],[2,52800,""],[5,52800,""],[0,54000,""],[2,54000,""],[5,54000,""],[0,55200,""],[2,55200,""],[5,55200,""],[0,56400,""],[2,56400,""],[5,56400,""],[0,57600,""],[2,57600,""],[5,57600,""],[0,58800,""],[2,58800,""],[5,58800,""],[0,60000,""],[2,60000,""],[5,60000,""],[0,61200,""],[2,61200,""],[5,61200,""],[0,62400,""],[2,62400,""],[5,62400,""],[0,63600,""],[2,63600,""],[5,63600,""],[0,64800,""],[2,64800,""],[5,64800,""],[0,66000,""],[2,66000,""],[5,66000,""],[0,67200,""],[2,67200,""],[5,67200,""],[0,68400,""],[2,68400,""],[5,68400,""],[0,69600,""],[2,69600,""],[5,69600,""],[0,70800,""],[2,70800,""],[5,70800,""],[0,72000,""],[2,72000,""],[5,72000,""],[0,73200,""],[2,73200,""],[5,73200,""],[0,74400,""],[2,74400,""],[5,74400,""],[0,75600,""],[2,75600,""],[5,75600,""],[0,76800,""],[2,76800,""],[5,76800,""],[4,78000,""],[5,78000,""]]},"ghost":[],"hist":{"wkd":[1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,4,4,4,4,4,4,4,4,4,4,4,4,3,3,3,3,3,3,2,1],"sat":[1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,4,4,4,4,4,4,4,4,4,4,4,4,3,3,3,3,3,3,2,1],"sun":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,5,5,5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,2,2,4,4,4,4,4,4,4,4,4,4,4,4,3,3,3,3,3,3,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"bbox":[43.03418,43.04858,-87.9167,-87.89558],"meta":{"stn":true,"name":"Milwaukee","tz":"America/Chicago","tzl":"CT","tabs":null,"eye":null,"note":"The F-Line is seasonal: the Festival Line runs in summer festival season, merging the L and M lines so every streetcar serves Lakefront. The feed has no F-Line trips, so its path is built from the L and M lines and its timetable assumes M-Line frequency.","lat":43.04},"counties":[[-8789313,4319173,-718,-5413,2872,-7302,-2513,-4896,5025,-5326,0,-7302],[-8783825,4287719,-295,8125,-809,2325,-1634,2208,-2737,559,-751,1325,486,1766,2046,3562,250,795,88,1236,-441,589,-1914,1207,-441,971,397,2267,736,1560]],"rivers":[]}</script>
+<script>
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const D = JSON.parse($('data').textContent);
+const KX = 111320 * Math.cos(D.meta.lat * Math.PI / 180), KY = 110540;
+const RE = 6378137, DEG = Math.PI / 180;
+const mxf = lon => lon * DEG * RE, myf = lat => Math.log(Math.tan(Math.PI / 4 + lat * DEG / 2)) * RE;
+const SPEEDS = [1, 10, 100, 300, 600];
+const FONT = "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clampn = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = p => p * p * (3 - 2 * p);
+
+/* ---------- theme ---------- */
+const THEMES = {
+  dark:  { bg: '#0a0d13', county: '#1c2535', river: '#16304a', ghost: '#1a2331', label: '#eef2f8', halo: '#0a0d13', core: '#ffffff', coreEdge: 'rgba(0,0,0,0)', dot: '#ffffff' },
+  light: { bg: '#eef1f5', county: '#c3ccd8', river: '#b5d2ea', ghost: '#d6dce5', label: '#141b26', halo: '#eef1f5', core: '#ffffff', coreEdge: 'rgba(10,20,40,.65)', dot: '#ffffff' }
+};
+let themeName = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', T = THEMES[themeName];
+const SUN = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+function applyTheme() {
+  T = THEMES[themeName]; document.documentElement.dataset.theme = themeName;
+  $('themebtn').innerHTML = themeName === 'dark' ? SUN : MOON; sprites.clear(); baseDirty = true;
+}
+
+/* ---------- decode geometry ---------- */
+function dec(a) {
+  const n = a.length / 2, lon = new Float64Array(n), lat = new Float64Array(n); let x = a[0], y = a[1];
+  lon[0] = x / 1e5; lat[0] = y / 1e5;
+  for (let i = 1; i < n; i++) { x += a[2 * i]; y += a[2 * i + 1]; lon[i] = x / 1e5; lat[i] = y / 1e5; }
+  return { lon, lat, n };
+}
+function proj(g) {
+  const mx = new Float64Array(g.n), my = new Float64Array(g.n);
+  for (let i = 0; i < g.n; i++) { mx[i] = mxf(g.lon[i]); my[i] = myf(g.lat[i]); }
+  g.mx = mx; g.my = my; return g;
+}
+const SH = D.shapes.map(a => {
+  const g = proj(dec(a)); g.cum = new Float64Array(g.n);
+  for (let i = 1; i < g.n; i++) g.cum[i] = g.cum[i - 1] + Math.hypot((g.lon[i] - g.lon[i - 1]) * KX, (g.lat[i] - g.lat[i - 1]) * KY);
+  return g;
+});
+const GHOST = D.ghost.map(a => proj(dec(a)));
+const COUNTY = D.counties.map(a => proj(dec(a)));
+const RIVER = D.rivers.map(r => proj(dec(r[1])));
+function segAt(g, d) {
+  const c = g.cum; let lo = 0, hi = g.n - 1;
+  if (d <= 0) return 0; if (d >= c[hi]) return hi - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= d) lo = m; else hi = m; }
+  return lo;
+}
+function posAt(g, d) {
+  const i = segAt(g, d), L = g.cum[i + 1] - g.cum[i], f = L > 0 ? clampn((d - g.cum[i]) / L, 0, 1) : 0;
+  return [g.mx[i] + (g.mx[i + 1] - g.mx[i]) * f, g.my[i] + (g.my[i + 1] - g.my[i]) * f, i];
+}
+
+/* ---------- routes, groups, patterns, stops ---------- */
+const RT = D.routes.map(r => Object.assign({}, r, { col: '#' + r.c }));
+const GROUPS = []; const GBY = {};
+RT.forEach((r, i) => {
+  if (!GBY[r.g]) { GBY[r.g] = { id: r.g, label: r.gl, routes: [], mode: r.m, col: r.col }; GROUPS.push(GBY[r.g]); }
+  GBY[r.g].routes.push(i); r.gi = GROUPS.indexOf(GBY[r.g]);
+});
+const P = D.pats.map(p => ({ r: p[0], sh: p[1], hs: p[2], st: p[3], arr: p[4], dep: p[5], sd: p[6], dur: p[5][p[5].length - 1] }));
+const ST = D.stops.map(s => ({ n: s[0], lat: s[1], lon: s[2], x: mxf(s[2]), y: myf(s[1]), r: s[3] }));
+const stopShape = new Array(ST.length).fill(null);
+const routePats = RT.map(() => []);
+P.forEach((p, pi) => { routePats[p.r].push(pi); p.st.forEach((s, k) => { if (!stopShape[s]) stopShape[s] = { sh: p.sh, d: p.sd[k] }; }); });
+const routeStops = RT.map((_, r) => { const set = new Set(); routePats[r].forEach(pi => P[pi].st.forEach(s => set.add(s))); return [...set]; });
+const routeShapes = RT.map((_, r) => [...new Set(routePats[r].map(pi => P[pi].sh))]);
+/* terminals: ends of the longest patterns per route */
+const TERM = new Set();
+RT.forEach((_, r) => {
+  const mx = Math.max(...routePats[r].map(pi => P[pi].st.length));
+  routePats[r].forEach(pi => { const p = P[pi]; if (p.st.length >= mx * 0.8) { TERM.add(p.st[0]); TERM.add(p.st[p.st.length - 1]); } });
+});
+/* transfers: within ~110 m of another group's stop */
+const XFER = new Set();
+(function () {
+  const cell = 130, grid = new Map();
+  ST.forEach((s, i) => { s.k = Math.floor(s.lon * KX / cell) + ',' + Math.floor(s.lat * KY / cell); (grid.get(s.k) || grid.set(s.k, []).get(s.k)).push(i); });
+  ST.forEach((s, i) => {
+    const cx = Math.floor(s.lon * KX / cell), cy = Math.floor(s.lat * KY / cell), mine = new Set(s.r.map(r => RT[r].gi));
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const l = grid.get((cx + a) + ',' + (cy + b)); if (!l) continue;
+      for (const j of l) { if (j === i) continue; const o = ST[j];
+        if (Math.hypot((o.lon - s.lon) * KX, (o.lat - s.lat) * KY) < 110 && o.r.some(r => !mine.has(RT[r].gi))) XFER.add(i); }
+    }
+  });
+})();
+const TRIPS = D.trips, HIST = D.hist;
+const BB = D.bbox; // latmin latmax lonmin lonmax
+const HOME = { x0: mxf(BB[2]), x1: mxf(BB[3]), y0: myf(BB[0]), y1: myf(BB[1]) };
+
+/* ---------- state ---------- */
+const wrap = $('mapwrap'), bc = $('base'), lc = $('live'), bx = bc.getContext('2d'), lx = lc.getContext('2d');
+const hist = $('hist'), hc = hist.querySelector('canvas'), hx = hc.getContext('2d');
+let dpr = 1, W = 0, H = 0, view = { x: 0, y: 0, s: 0.01 }, userView = false, baseDirty = true;
+let day = 'wkd', t = __nowSec(D.meta.tz), playing = true, speedIdx = 0, seeking = false;
+let focus = 'all', selGroup = null, selRoute = null, selVeh = null;
+let vehicles = [], lastKey = '';
+const sprites = new Map();
+(function () { const d = new Date().getDay(); day = d === 6 ? 'sat' : d === 0 ? 'sun' : 'wkd'; })();
+
+const sx = x => (x - view.x) * view.s + W / 2, sy = y => (view.y - y) * view.s + H / 2;
+const fitS = () => Math.min(Math.max(W - 100, 50) / (HOME.x1 - HOME.x0), Math.max(H - 100, 50) / (HOME.y1 - HOME.y0));
+function fit() { if (W < 10 || H < 10) return; view.x = (HOME.x0 + HOME.x1) / 2; view.y = (HOME.y0 + HOME.y1) / 2; view.s = fitS(); baseDirty = true; }
+function resize() {
+  const r = wrap.getBoundingClientRect(); dpr = Math.min(3, window.devicePixelRatio || 1);
+  W = Math.round(r.width); H = Math.round(r.height);
+  for (const c of [bc, lc]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  if (!userView) fit(); baseDirty = true;
+}
+function zoomAt(f, px, py) {
+  const wx = (px - W / 2) / view.s + view.x, wy = view.y - (py - H / 2) / view.s;
+  view.s = clampn(view.s * f, fitS() * 0.5, 0.9);
+  view.x = wx - (px - W / 2) / view.s; view.y = wy + (py - H / 2) / view.s; userView = true; baseDirty = true;
+}
+
+/* ---------- filters ---------- */
+const selRoutes = () => selGroup ? (selRoute != null ? [selRoute] : GBY[selGroup].routes) : null;
+let busOff = false;
+const isBusR = r => !!D.meta.eye && RT[r].m === D.meta.eye;
+const focusOk = r => !(busOff && isBusR(r)) && (focus === 'all' || RT[r].m === focus);
+const lineOk = r => { const s = selRoutes(); return !s || s.includes(r); };
+const visR = r => focusOk(r) && lineOk(r);
+function routeAlpha(r) { if (!focusOk(r)) return 0.1; if (!lineOk(r)) return 0.11; return 1; }
+
+/* ---------- vehicles ---------- */
+const clk = s => { s = ((s % 86400) + 86400) % 86400; let h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return [h + ':' + String(m).padStart(2, '0'), ap]; };
+const fmtT = s => { const c = clk(s); return c[0] + ' ' + c[1]; };
+function computeVehicles() {
+  const tr = TRIPS[day], out = [];
+  for (let k = 0; k < tr.length; k++) {
+    const pi = tr[k][0], s0 = tr[k][1], p = P[pi];
+    for (let w = 0; w < 2; w++) {
+      const rel = t + 86400 * w - s0; if (rel < 0 || rel > p.dur) continue;
+      const arr = p.arr, dep = p.dep; let lo = 0, hi = arr.length - 1;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (arr[m] <= rel) lo = m; else hi = m - 1; }
+      let d, nxt;
+      if (lo >= arr.length - 1 || rel <= dep[lo]) { d = p.sd[lo]; nxt = lo; }
+      else { const f = (rel - dep[lo]) / Math.max(1, arr[lo + 1] - dep[lo]); d = p.sd[lo] + (p.sd[lo + 1] - p.sd[lo]) * smooth(clampn(f, 0, 1)); nxt = lo + 1; }
+      const q = posAt(SH[p.sh], d);
+      const a = Math.min(1, rel / 50, (p.dur - rel) / 50 + 0.05);
+      out.push({ id: k * 2 + w, pi, r: p.r, x: q[0], y: q[1], a: clampn(a, 0, 1), rel, nxt, s0 });
+    }
+  }
+  vehicles = busOff ? out.filter(v => !isBusR(v.r)) : out;
+}
+const vVis = v => visR(v.r);
+
+/* ---------- base draw ---------- */
+function path(ctx, g) {
+  let first = true;
+  for (let i = 0; i < g.n; i++) { const x = sx(g.mx[i]), y = sy(g.my[i]); if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y); }
+}
+function pathRange(ctx, g, d0, d1) {
+  const a = posAt(g, d0), b = posAt(g, d1); ctx.moveTo(sx(a[0]), sy(a[1]));
+  for (let i = a[2] + 1; i <= b[2]; i++) ctx.lineTo(sx(g.mx[i]), sy(g.my[i]));
+  ctx.lineTo(sx(b[0]), sy(b[1]));
+}
+let shownStops = [];
+function drawBase() {
+  baseDirty = false; const c = bx; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = T.bg; c.fillRect(0, 0, W, H); c.lineJoin = 'round'; c.lineCap = 'round';
+  c.strokeStyle = T.county; c.lineWidth = 1; c.beginPath(); COUNTY.forEach(g => path(c, g)); c.stroke();
+  c.strokeStyle = T.river; c.lineWidth = Math.max(2, view.s * 150); c.beginPath(); RIVER.forEach(g => path(c, g)); c.stroke();
+  c.strokeStyle = T.ghost; c.lineWidth = 1; c.beginPath(); GHOST.forEach(g => path(c, g)); c.stroke();
+  const sel = selRoutes(), order = RT.map((_, i) => i).sort((a, b) => (visR(a) ? 1 : 0) - (visR(b) ? 1 : 0));
+  for (const r of order) {
+    const al = routeAlpha(r), hl = sel && sel.includes(r) && focusOk(r), col = RT[r].col, rail = RT[r].m === 'rail';
+    c.beginPath(); routeShapes[r].forEach(si => path(c, SH[si]));
+    if (busOff && isBusR(r)) { c.globalAlpha = 1; c.strokeStyle = __bus.grey(); c.lineWidth = 1.1; c.stroke(); continue; }   // hidden buses: a faint grey grid
+    if (hl) { c.globalAlpha = 0.22; c.strokeStyle = col; c.lineWidth = 11; c.stroke(); c.globalAlpha = 1; c.lineWidth = rail ? 4 : 3.6; }
+    else { c.globalAlpha = sel ? al : (al < 1 ? al : 0.82); c.lineWidth = rail ? 3 : 2.2; }
+    c.strokeStyle = col; c.stroke(); c.globalAlpha = 1;
+  }
+  const sv = selVeh != null ? vehicles.find(v => v.id === selVeh) : null;
+  if (sv) {
+    const p = P[sv.pi]; c.beginPath(); pathRange(c, SH[p.sh], p.sd[0], p.sd[p.sd.length - 1]);
+    c.strokeStyle = RT[p.r].col; c.globalAlpha = 0.3; c.lineWidth = 12; c.stroke(); c.globalAlpha = 1; c.lineWidth = 4; c.stroke();
+  }
+  drawStops(sv);
+}
+function stopSet(sv) {
+  const out = new Map(); // idx -> {label}
+  if (sv) { P[sv.pi].st.forEach(s => out.set(s, true)); return out; }
+  const sel = selRoutes() || RT.map((_, i) => i); if (!sel) return out;   // nothing selected: every route, named progressively as you zoom
+  sel.forEach(r => { if (!focusOk(r)) return; const rail = RT[r].m === 'rail';
+    routeStops[r].forEach(s => { if (rail) out.set(s, true); else if (!out.has(s)) out.set(s, TERM.has(s) || XFER.has(s)); else if (TERM.has(s) || XFER.has(s)) out.set(s, true); }); });
+  return out;
+}
+function drawStops(sv) {
+  shownStops = []; const set = stopSet(sv); if (!set.size) return;
+  const c = bx, col = sv ? RT[P[sv.pi].r].col : (selRoutes() ? RT[selRoutes()[0]].col : '#9aa4b2'), rad = clampn(2.4 + view.s * 1400, 3, 5.2);
+  const items = [];
+  set.forEach((lab, i) => { const s = ST[i], x = sx(s.x), y = sy(s.y); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) return;
+    const rc = RT[s.r[0]].col; items.push({ i, x, y, lab, col: sv ? col : rc }); });
+  const def = !sv && !selRoutes() && !D.meta.stn, zz = Labels.lvl(Math.log2(view.s / fitS()), !def);
+  c.font = '500 ' + Labels.px(zz) + 'px ' + FONT; c.textBaseline = 'middle';
+  const rects = items.map(it => [it.x - rad - 1, it.y - rad - 1, it.x + rad + 1, it.y + rad + 1]);
+  const hit = (b) => rects.some(r => b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1]);
+  const labs0 = items.filter(it => it.lab).sort((a, b) => (TERM.has(b.i) - TERM.has(a.i)) || (XFER.has(b.i) - XFER.has(a.i)));
+  const labs = labs0.slice(0, Math.ceil(labs0.length * Labels.frac(zz)));
+  const placed = [];
+  for (const it of labs) {
+    const name = ST[it.i].n, w = c.measureText(name).width + 1, h = 13, off = rad + 4;
+    const dirs = []; const ss = stopShape[it.i];
+    if (ss) { const g = SH[ss.sh], q = posAt(g, ss.d), k = q[2];
+      let tx = (g.mx[k + 1] - g.mx[k]) * view.s, ty = -(g.my[k + 1] - g.my[k]) * view.s; const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L;
+      dirs.push([-ty, tx], [ty, -tx]); }
+    dirs.push([1, 0], [-1, 0], [0, -1], [0, 1], [.7, -.7], [-.7, -.7], [.7, .7], [-.7, .7]);
+    for (const d of dirs) {
+      const ax = it.x + d[0] * off, ay = it.y + d[1] * off;
+      const l = d[0] > 0.3 ? ax : d[0] < -0.3 ? ax - w : ax - w / 2, tp = d[1] > 0.3 ? ay : d[1] < -0.3 ? ay - h : ay - h / 2;
+      const b = [l - 1, tp - 1, l + w + 1, tp + h + 1];
+      if (b[0] < 2 || b[1] < 2 || b[2] > W - 2 || b[3] > H - 2 || hit(b)) continue;
+      rects.push(b); placed.push({ n: name, x: l, y: tp + h / 2 }); break;
+    }
+  }
+  c.lineJoin = 'round'; c.lineWidth = 3.2; c.strokeStyle = T.halo; c.fillStyle = T.label;
+  for (const p of placed) { c.strokeText(p.n, p.x, p.y); c.fillText(p.n, p.x, p.y); }
+  const showSet = def ? new Set(labs) : null;
+  for (const it of items) {
+    if (showSet && !showSet.has(it)) continue;
+    c.beginPath(); c.arc(it.x, it.y, rad, 0, 6.2832); c.fillStyle = T.dot; c.fill(); c.lineWidth = 2; c.strokeStyle = it.col; c.stroke();
+    shownStops.push(it);
+  }
+}
+
+/* ---------- live draw ---------- */
+function sprite(col, r) {
+  const key = col + r; let s = sprites.get(key); if (s) return s;
+  const R = Math.ceil(r), sz = R * 2 + 2, cv = document.createElement('canvas'); cv.width = cv.height = sz * 2;
+  const g = cv.getContext('2d'); g.scale(2, 2);
+  const gr = g.createRadialGradient(sz / 2, sz / 2, 0, sz / 2, sz / 2, R); gr.addColorStop(0, col + 'cc'); gr.addColorStop(0.4, col + '66'); gr.addColorStop(1, col + '00');
+  g.fillStyle = gr; g.fillRect(0, 0, sz, sz); s = { cv, sz }; sprites.set(key, s); return s;
+}
+function drawLive() {
+  const c = lx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const core = clampn(1.6 + view.s * 450, 2.2, 3.4), halo = core * 2.7 + 2;
+  const order = vehicles.slice().sort((a, b) => (vVis(a) ? 1 : 0) - (vVis(b) ? 1 : 0));
+  for (const v of order) {
+    v.px = sx(v.x); v.py = sy(v.y); if (v.px < -20 || v.py < -20 || v.px > W + 20 || v.py > H + 20) continue;
+    const vis = vVis(v), al = v.a * (vis ? 1 : 0.13), isSel = v.id === selVeh;
+    c.globalAlpha = al; c.beginPath(); c.arc(v.px, v.py, core + 2, 0, 6.2832); c.fillStyle = T.bg; c.fill();   // a gap around the dot, then the line colour
+    c.beginPath(); c.arc(v.px, v.py, core, 0, 6.2832); c.fillStyle = RT[v.r].col; c.fill();
+    if (isSel) { c.globalAlpha = 1; c.beginPath(); c.arc(v.px, v.py, core + 4, 0, 6.2832); c.lineWidth = 1.6; c.strokeStyle = RT[v.r].col; c.stroke(); }
+  }
+  c.globalAlpha = 1;
+}
+
+/* ---------- key (legend) ---------- */
+const legend = $('legend');
+legend.classList.toggle('min', window.matchMedia('(max-width: 820px)').matches);
+function entries() {
+  return GROUPS.filter(g => focus === 'all' || g.mode === focus).map(g => ({ k: g.id, label: g.label, col: g.col, g: g.id }));
+}
+function buildLegend() {
+  const ents = entries(), tabs = D.meta.tabs;
+  legend.innerHTML = '<button id="keytog" aria-label="Collapse key"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' +
+    '<div id="keybody">' + (tabs ? '<div class="k-row"><span class="emph-l">Focus</span><div class="emph">' +
+    tabs.map(f => '<button data-f="' + f[0] + '" class="' + (focus === f[0] ? 'on' : '') + '">' + esc(f[1]) + '</button>').join('') + '</div></div>' : '') +
+    '<div class="k-lines">' + ents.map(e => '<button data-g="' + esc(e.g) + '" title="' + esc(e.label) + '" class="' + (selGroup === e.g ? 'act' : '') + '" style="--c:' + e.col + '"><i></i><span>' + esc(e.label) + '</span></button>').join('') + '</div>' +
+    (D.meta.fares ? '<div class="k-fare">' + D.meta.fares.map(f => '<div class="fh">' + esc(f.h) + '</div>' + f.rows.map(r => '<div class="fr"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + (f.note ? '<div class="fs">' + esc(f.note) + '</div>' : '')).join('') + '</div>' : '') +
+    '<div class="k-note">' + esc(D.meta.note || '') + (D.meta.note ? ' ' : '') + 'Click a line on the map or here to highlight it.</div></div>';
+  if (D.meta.eye) __bus.mount(() => busOff, setBusOff, '.emph button[data-f="' + D.meta.eye + '"]');
+}
+legend.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'keytog') legend.classList.toggle('min');
+  else if (b.dataset.f) { focus = b.dataset.f; if (selGroup && !GBY[selGroup].routes.some(focusOk)) clearSel(); buildLegend(); updateSel(); baseDirty = true; }
+  else if (b.dataset.g) { setGroup(b.dataset.g); }
+});
+function setGroup(g) { if (selGroup === g) { clearSel(); } else { selGroup = g; selRoute = null; selVeh = null; if (!GBY[g].routes.some(focusOk)) focus = 'all'; } buildLegend(); updateSel(); baseDirty = true; }
+let histNB = { day: null, a: null };
+function histFor() {   // running vehicles per minute; without the buses while they are hidden
+  if (!busOff) return HIST[day];
+  if (histNB.day === day) return histNB.a;
+  const a = new Array(1440).fill(0);
+  TRIPS[day].forEach(([pi, s0]) => { const p = P[pi]; if (isBusR(p.r)) return; for (let m = 0; m < 1440; m++) { for (let w = 0; w < 2; w++) { const rel = m * 60 + 30 + 86400 * w - s0; if (rel >= 0 && rel <= p.dur) a[m]++; } } });
+  histNB = { day, a }; return a;
+}
+function setBusOff(v) {
+  busOff = v;
+  if (v) { if (selGroup && GBY[selGroup].routes.every(isBusR)) { selGroup = null; selRoute = null; } if (selVeh != null) { const sv = vehicles.find(q => q.id === selVeh); if (!sv || isBusR(sv.r)) selVeh = null; } if (focus === D.meta.eye) focus = 'all'; }
+  baseDirty = true; buildLegend(); updateSel(); drawHist(); const tp = $('tip'); if (tp) tp.hidden = true;
+}
+function clearSel() { selGroup = null; selRoute = null; buildLegend(); updateSel(); baseDirty = true; }
+function updateSel() {
+  const chip = $('selchip'), sub = $('sublegend');
+  if (!selGroup) { chip.hidden = true; sub.hidden = true; return; }
+  const g = GBY[selGroup]; chip.hidden = false;
+  chip.innerHTML = '<i style="background:' + g.col + '"></i><span>' + esc(selRoute != null ? RT[selRoute].l : g.label) + '</span><button aria-label="Clear highlight">&times;</button>';
+  chip.querySelector('button').onclick = () => clearSel();
+  if (g.routes.length > 1) {
+    sub.hidden = false;
+    sub.innerHTML = g.routes.map(r => '<button data-r="' + r + '" style="--c:' + RT[r].col + '" class="' + (selRoute === r ? 'on' : '') + '">' + esc(RT[r].s) + '</button>').join('');
+  } else sub.hidden = true;
+}
+$('sublegend').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const r = +b.dataset.r; selRoute = selRoute === r ? null : r; updateSel(); baseDirty = true; });
+
+/* ---------- roster + detail ---------- */
+const listEl = $('list'), countEl = $('count'), detail = $('detail');
+function rebuildList() {
+  const vs = vehicles.filter(v => vVis(v)).sort((a, b) => (RT[a.r].gi - RT[b.r].gi) || (a.r - b.r) || P[a.pi].hs.localeCompare(P[b.pi].hs) || a.s0 - b.s0);
+  if (!vs.length) { listEl.innerHTML = '<div class="empty">No vehicles running for this selection at this time.</div>'; return; }
+  const top = listEl.scrollTop;
+  listEl.innerHTML = vs.slice(0, 250).map(v => { const r = RT[v.r];
+    return '<button class="row' + (v.id === selVeh ? ' sel' : '') + '" data-id="' + v.id + '" style="--c:' + r.col + '"><span class="no">' + esc(r.s) + '</span><span class="to">' + esc(P[v.pi].hs) + '</span><span class="ln">' + esc(r.l) + '</span></button>'; }).join('');
+  listEl.scrollTop = top;
+}
+listEl.addEventListener('click', e => { const b = e.target.closest('.row'); if (b) selectVeh(+b.dataset.id); });
+function selectVeh(id) { selVeh = selVeh === id ? null : id; baseDirty = true; updateDetail(true); rebuildList(); }
+function updateDetail(force) {
+  if (selVeh == null) { if (!detail.hidden) { detail.hidden = true; detail.innerHTML = ''; } return; }
+  const v = vehicles.find(x => x.id === selVeh);
+  if (!v) { selVeh = null; baseDirty = true; detail.hidden = true; return; }
+  const p = P[v.pi], r = RT[p.r]; detail.hidden = false;
+  const rows = []; for (let k = Math.max(0, v.nxt); k < p.st.length && rows.length < 7; k++) rows.push(k);
+  detail.innerHTML = '<div class="t"><div class="tt"><b style="color:' + r.col + '">' + esc(r.s) + '</b><b>' + esc(p.hs) + '</b><span>' + esc(r.l) + '</span></div><button class="x" aria-label="Close">&times;</button></div>' +
+    '<ul id="stops">' + rows.map((k, j) => '<li class="' + (j === 0 ? 'nx' : '') + '"><span class="tm">' + fmtT(v.s0 + p.arr[k]) + '</span><span class="nm">' + esc(ST[p.st[k]].n) + '</span></li>').join('') + '</ul>';
+  detail.querySelector('.x').onclick = () => { selVeh = null; baseDirty = true; updateDetail(); rebuildList(); };
+}
+
+/* ---------- transport ---------- */
+const PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></svg>', PLAYI = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
+function setPlay(p) { playing = p; $('play').innerHTML = p ? PLAY : PLAYI; $('play').setAttribute('aria-label', p ? 'Pause' : 'Play'); }
+$('play').onclick = () => setPlay(!playing);
+$('speed').onclick = () => { speedIdx = (speedIdx + 1) % SPEEDS.length; $('speed').innerHTML = SPEEDS[speedIdx] + '&times;'; };
+function markDay() { document.querySelectorAll('#days button').forEach(b => b.classList.toggle('on', b.dataset.d === day)); }
+$('days').onclick = e => { const b = e.target.closest('button'); if (!b) return; day = b.dataset.d; selVeh = null; markDay(); baseDirty = true; lastKey = ''; drawHist(); updateDetail(); };
+function drawClock() { $('clock').innerHTML = __clk.html(t, D.meta.tz); } window.addEventListener('clkmode', () => { lastClock = ''; drawClock(); });
+__clk.live({tz:D.meta.tz,get:()=>t,set:v=>{t=v;speedIdx=0;$('speed').innerHTML=SPEEDS[0]+'&times;'},on:()=>playing,spd:()=>speedIdx===0});
+function drawHist() {
+  if (!hc.width) return; const cs = getComputedStyle(document.documentElement), on = cs.getPropertyValue('--fg').trim() || '#e8edf4', off = cs.getPropertyValue('--line-2').trim() || '#212a38';
+  __hist.draw(hx, histFor(), t / 86400, { past: 'color-mix(in srgb,' + on + ' 85%,transparent)', fut: off, cur: on });
+}
+function seekFrom(e) { const r = hist.getBoundingClientRect(); t = __hist.frac(hc, e.clientX) * 86400; drawClock(); drawHist(); }
+hist.addEventListener('pointerdown', e => { seeking = true; hist.setPointerCapture(e.pointerId); seekFrom(e); });
+hist.addEventListener('pointermove', e => { if (seeking) seekFrom(e); });
+hist.addEventListener('pointerup', () => { seeking = false; });
+hist.addEventListener('pointercancel', () => { seeking = false; });
+
+/* ---------- map interaction ---------- */
+const tip = $('tip'); const ptrs = new Map(); let drag = null, pinch = null, moved = 0, downPt = null;
+function hitVeh(px, py) { let best = null, bd = 13; for (const v of vehicles) { if (v.px == null || !vVis(v)) continue; const d = Math.hypot(v.px - px, v.py - py); if (d < bd) { bd = d; best = v; } } return best; }
+function hitStop(px, py) { let best = null, bd = 9; for (const s of shownStops) { const d = Math.hypot(s.x - px, s.y - py); if (d < bd) { bd = d; best = s; } } return best; }
+function hitLine(px, py) {
+  let best = -1, bd = 8;
+  for (let r = 0; r < RT.length; r++) { if (!focusOk(r)) continue;
+    for (const si of routeShapes[r]) { const g = SH[si];
+      for (let i = 0; i < g.n - 1; i++) {
+        const x0 = sx(g.mx[i]), y0 = sy(g.my[i]), x1 = sx(g.mx[i + 1]), y1 = sy(g.my[i + 1]);
+        if (Math.max(x0, x1) < px - bd || Math.min(x0, x1) > px + bd || Math.max(y0, y1) < py - bd || Math.min(y0, y1) > py + bd) continue;
+        const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy, f = L ? clampn(((px - x0) * dx + (py - y0) * dy) / L, 0, 1) : 0, d = Math.hypot(px - x0 - f * dx, py - y0 - f * dy);
+        if (d < bd) { bd = d; best = r; } } } }
+  return best;
+}
+function showTip(html, px, py) {
+  tip.innerHTML = html; tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = px + 12, y = py + 14; if (x + w > W - 4) x = px - w - 12; if (y + h > H - 4) y = py - h - 12; tip.style.transform = 'translate(' + Math.max(4, x) + 'px,' + Math.max(4, y) + 'px)';
+}
+function hover(px, py) {
+  const v = hitVeh(px, py);
+  if (v) { const p = P[v.pi], r = RT[v.r], ns = p.st[Math.min(v.nxt, p.st.length - 1)];
+    showTip('<b style="color:' + r.col + '">' + esc(r.s) + '</b> to ' + esc(p.hs) + '<div class="s">' + esc(r.l) + '<br>Next: ' + esc(ST[ns].n) + ' ' + fmtT(v.s0 + p.arr[Math.min(v.nxt, p.arr.length - 1)]) + '</div>', px, py); wrap.classList.add('ptr'); return; }
+  const s = hitStop(px, py);
+  if (s) { const st = ST[s.i]; showTip('<b>' + esc(st.n) + '</b><div class="s">' + [...new Set(st.r.map(r => RT[r].s))].map(esc).join(' · ') + (XFER.has(s.i) ? ' · transfer' : '') + '</div>', px, py); wrap.classList.add('ptr'); return; }
+  const l = hitLine(px, py);
+  if (l >= 0) { showTip('<b style="color:' + RT[l].col + '">' + esc(RT[l].s) + '</b> ' + esc(RT[l].l), px, py); wrap.classList.add('ptr'); return; }
+  tip.hidden = true; wrap.classList.remove('ptr');
+}
+wrap.addEventListener('pointerdown', e => {
+  if (e.target.closest('#zoomc,#legend,#sublegend,#themebtn')) return;
+  wrap.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); moved = 0; downPt = { x: e.offsetX, y: e.offsetY };
+  if (ptrs.size === 1) { drag = { x: e.offsetX, y: e.offsetY, vx: view.x, vy: view.y }; wrap.classList.add('drag'); tip.hidden = true; }
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; drag = null; }
+});
+wrap.addEventListener('pointermove', e => {
+  const rect = wrap.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top;
+  if (ptrs.has(e.pointerId)) {
+    ptrs.set(e.pointerId, { x: px, y: py });
+    if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt((pinch.s * d / pinch.d) / view.s, (a.x + b.x) / 2, (a.y + b.y) / 2); moved = 99; }
+    else if (drag) { const dx = px - drag.x, dy = py - drag.y; moved = Math.max(moved, Math.hypot(dx, dy)); if (moved > 4) { view.x = drag.vx - dx / view.s; view.y = drag.vy + dy / view.s; userView = true; baseDirty = true; } }
+  } else if (e.pointerType === 'mouse') hover(px, py);
+});
+function endPtr(e) {
+  const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
+  if (ptrs.size === 0) { wrap.classList.remove('drag'); drag = null; }
+  if (had && ptrs.size === 0 && moved <= 4 && e.type === 'pointerup' && downPt) click(downPt.x, downPt.y);
+}
+wrap.addEventListener('pointerup', endPtr); wrap.addEventListener('pointercancel', endPtr);
+wrap.addEventListener('pointerleave', () => { tip.hidden = true; });
+function click(px, py) {
+  const v = hitVeh(px, py); if (v) { selectVeh(v.id); return; }
+  const l = hitLine(px, py);
+  if (l >= 0) { const g = RT[l].g; if (selGroup === g && GBY[g].routes.length > 1) { selRoute = selRoute === l ? null : l; updateSel(); baseDirty = true; } else { selGroup = g; selRoute = null; buildLegend(); updateSel(); baseDirty = true; } return; }
+  if (selVeh != null) { selVeh = null; baseDirty = true; updateDetail(); rebuildList(); }
+}
+wrap.addEventListener('wheel', e => { e.preventDefault(); const r = wrap.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+wrap.addEventListener('dblclick', e => { if (e.target.closest('#zoomc,#legend,#sublegend,#themebtn')) return; const r = wrap.getBoundingClientRect(); zoomAt(1.9, e.clientX - r.left, e.clientY - r.top); });
+$('zin').onclick = () => zoomAt(1.5, W / 2, H / 2); $('zout').onclick = () => zoomAt(1 / 1.5, W / 2, H / 2);
+$('zfit').onclick = () => { userView = false; fit(); };
+$('themebtn').onclick = () => { themeName = themeName === 'dark' ? 'light' : 'dark'; applyTheme(); drawHist(); };
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (selVeh != null) { selVeh = null; baseDirty = true; updateDetail(); rebuildList(); } else if (selGroup) clearSel(); }
+  else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); setPlay(!playing); }
+  else if (e.target === document.body && e.key === 'ArrowRight') { t = (t + 600) % 86400; } else if (e.target === document.body && e.key === 'ArrowLeft') { t = (t + 86400 - 600) % 86400; }
+});
+
+/* ---------- main loop ---------- */
+let last = performance.now(), lastClock = '', lastListAt = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing && !seeking) { t += dt * SPEEDS[speedIdx]; if (t >= 86400) t -= 86400; }
+  computeVehicles();
+  if (baseDirty) { if (W > 10) { drawBase(); } }
+  drawLive();
+  countEl.textContent = vehicles.reduce((n, v) => n + (vVis(v) ? 1 : 0), 0);
+  const c = clk(t).join(' '); if (c !== lastClock) { lastClock = c; drawClock(); drawHist(); }
+  if (now - lastListAt > 350) { lastListAt = now; rebuildList(); updateDetail(); }
+  requestAnimationFrame(frame);
+}
+function boot() {
+  (D.meta.zooms || []).forEach(z => { const b = document.createElement('button'); b.className = 'zb'; b.textContent = z.label; b.title = z.title || z.label; b.setAttribute('aria-label', z.title || z.label);
+    b.onclick = () => { const x0 = mxf(z.box[2]), x1 = mxf(z.box[3]), y0 = myf(z.box[0]), y1 = myf(z.box[1]); view.x = (x0 + x1) / 2; view.y = (y0 + y1) / 2; view.s = Math.min(Math.max(W - 100, 50) / (x1 - x0), Math.max(H - 100, 50) / (y1 - y0)); userView = true; baseDirty = true; };
+    $('zoomc').appendChild(b); });
+  applyTheme(); buildLegend(); markDay(); setPlay(true); $('speed').innerHTML = SPEEDS[speedIdx] + '&times;';
+  resize(); $('loading').remove();
+  new ResizeObserver(() => resize()).observe(wrap);
+  new ResizeObserver(() => { const r = hist.getBoundingClientRect(); hc.width = Math.round(r.width * dpr); hc.height = Math.round(r.height * dpr); hc.style.width = r.width + 'px'; hc.style.height = r.height + 'px'; drawHist(); }).observe(hist);
+  computeVehicles(); rebuildList(); requestAnimationFrame(frame);
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { baseDirty = true; });
+boot();
+})();
+</script>
+
+</body></html>

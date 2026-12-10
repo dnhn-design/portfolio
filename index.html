@@ -142,6 +142,7 @@ button.sbg:hover,button.sbg.hl{color:var(--live)}
 #kids.out .hub{opacity:1}
 .kid{box-shadow:0 0 0 3px var(--bg);transform:translate(var(--fx),var(--fy)) scale(.3);opacity:0;transition:transform .6s cubic-bezier(.2,.8,.2,1) var(--d,0s),opacity .3s var(--d,0s)}
 .kid.lv{background:var(--live)}
+.kid.bo,.kid.bo.lv{background:transparent;box-shadow:inset 0 0 0 4.5px var(--live),0 0 0 3px var(--bg)}
 #kids.out .kid{transform:none;opacity:1}
 #kids.settled .kid{transition-delay:0s}
 #kids.out .kid:hover,#kids.out .kid:focus-visible{transform:scale(1.3)}
@@ -316,7 +317,7 @@ const REGIONS = [
     live:[],
     /* items tied to a specific place: they get their own dots when the map zooms in */
     sub:[
-      {t:'NYC SBS Buses', s:'midtown-bus', pt:PT.nyc},
+      {t:'NYC SBS Buses', s:'midtown-bus', bus:1, pt:PT.nyc},
       {t:'NYC Subway', s:'nyc-subway', pt:PT.subway},
       {t:'NJ Transit', s:'nj-transit', outline:'nj-transit', pt:PT.nj},
       {t:'Metro-North', s:'metro-north', outline:'metro-north', pt:PT.mnr},
@@ -341,7 +342,7 @@ const REGIONS = [
   { id:'slc', ag:'UTA', card:'uta', name:'Salt Lake City', pt:PT.slc, dx:18, dy:6, anchor:'start', live:[{t:'UTA', s:'uta'}]},
   { id:'atl', ag:'MARTA', card:'marta', name:'Atlanta', pt:PT.atl, dx:18, dy:6, anchor:'start', live:[{t:'MARTA', s:'marta'}]},
   { id:'hou', ag:'METRO', card:'houston', name:'Houston', pt:PT.hou, dx:18, dy:8, anchor:'start', live:[{t:'Houston METRO', s:'houston'}]},
-  { id:'aus', bus:1, ag:'CapMetro', card:'austin', name:'Austin', pt:PT.aus, dx:-16, dy:10, anchor:'end', live:[{t:'CapMetro Austin', s:'austin'}]},
+  { id:'aus', ag:'CapMetro', card:'austin', name:'Austin', pt:PT.aus, dx:-16, dy:10, anchor:'end', live:[{t:'CapMetro Austin', s:'austin'}]},
   { id:'mia', ag:'Miami-Dade Transit & Tri-Rail', card:'miami', name:'Miami Metro Area', pt:PT.mia, dx:-16, dy:6, anchor:'end', live:[{t:'Miami Metro Area', s:'miami'}]},
   { id:'ak', ag:'Alaska Railroad', card:'alaska-railroad', name:'Alaska', pt:PT.ak, dx:18, dy:6, anchor:'start', live:[{t:'Alaska Railroad', s:'alaska-railroad'}]},
   { id:'tor', ag:'TTC, GO Transit & UP Express', ca:1, card:'toronto', name:'Toronto', pt:PT.tor, dx:-16, dy:-12, anchor:'end', live:[{t:'Toronto', s:'toronto'}]},
@@ -357,7 +358,7 @@ const REGIONS = [
   { id:'sj', ag:'Tren Urbano (ATI)', card:'san-juan', name:'San Juan', pt:PT.sj, dx:0, dy:34, anchor:'middle', live:[{t:'Tren Urbano', s:'san-juan'}]},
   { id:'kc', ag:'KC Streetcar & RideKC', card:'kansas-city', name:'Kansas City', pt:PT.kc, dx:-16, dy:-12, anchor:'end', live:[{t:'Kansas City Streetcar', s:'kansas-city'}]},
   { id:'nola', ag:'New Orleans RTA', card:'new-orleans', name:'New Orleans', pt:PT.nola, dx:18, dy:6, anchor:'start', live:[{t:'New Orleans RTA', s:'new-orleans'}]},
-  { id:'orl', bus:1, ag:'SunRail', card:'orlando', name:'Orlando', pt:PT.orl, dx:18, dy:6, anchor:'start', live:[{t:'Orlando SunRail', s:'orlando'}]},
+  { id:'orl', ag:'SunRail', card:'orlando', name:'Orlando', pt:PT.orl, dx:18, dy:6, anchor:'start', live:[{t:'Orlando SunRail', s:'orlando'}]},
   { id:'mke', ag:'The Hop', card:'milwaukee', name:'Milwaukee', pt:PT.mke, dx:0, dy:-16, anchor:'middle', live:[{t:'Milwaukee Streetcar', s:'milwaukee'}]},
   { id:'cvg', ag:'Cincinnati Connector', card:'cincinnati', name:'Cincinnati', pt:PT.cvg, dx:-16, dy:12, anchor:'end', live:[{t:'Cincinnati Streetcar', s:'cincinnati'}]},
   { id:'jax', bus:1, ag:'JTA Skyway & First Coast Flyer', card:'jacksonville', name:'Jacksonville', pt:PT.jax, dx:18, dy:6, anchor:'start', live:[{t:'Jacksonville Skyway & BRT', s:'jacksonville'}]},
@@ -470,7 +471,7 @@ function splitOut(r,v){
   hub.style.left=hx+'px'; hub.style.top=hy+'px'; hub.addEventListener('click',close); kids.append(hub);
   r.sub.forEach((it,i)=>{
     const [x,y]=toScreen(it.pt,v);
-    const a=el('a',{class:'kid'+(it.s?' lv':''),href:hrefOf(it),target:'_blank',rel:'noopener','aria-label':it.t});
+    const a=el('a',{class:'kid'+(it.s?' lv':'')+(it.bus?' bo':''),href:hrefOf(it),target:'_blank',rel:'noopener','aria-label':it.t});
     if(it.s) a.addEventListener('click',e=>go(e,it.s));
     a.style.left=x+'px'; a.style.top=y+'px';
     a.style.setProperty('--fx',(hx-x)+'px'); a.style.setProperty('--fy',(hy-y)+'px'); a.style.setProperty('--d',(i*80)+'ms');

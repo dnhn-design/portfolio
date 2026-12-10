@@ -102,6 +102,9 @@ button.sbg:hover,button.sbg.hl{color:var(--live)}
 #plabels text.on{opacity:1;fill:var(--live);transition:opacity .15s .3s}
 .pin.ca.hl .dot,.pin.ca:hover .dot{fill:var(--live)}
 .pin:hover .dot,.pin[aria-pressed=true] .dot{r:13}
+/* cities with only bus or BRT service: a ring instead of a filled dot */
+.pin.bo .dot{fill:transparent;stroke:var(--accent);stroke-width:3.5}
+.pin.bo.hl .dot,.pin.bo:hover .dot,.pin.bo[aria-pressed=true] .dot{fill:transparent;stroke:var(--live)}
 .pin:focus{outline:none}
 .pin:focus-visible .dot{stroke:var(--ink)}
 
@@ -335,7 +338,7 @@ const REGIONS = [
   { id:'atl', ag:'MARTA', card:'marta', name:'Atlanta', pt:PT.atl, dx:18, dy:6, anchor:'start', live:[{t:'MARTA', s:'marta'}]},
   { id:'hou', ag:'METRO', card:'houston', name:'Houston', pt:PT.hou, dx:18, dy:8, anchor:'start', live:[{t:'Houston METRO', s:'houston'}]},
   { id:'aus', ag:'CapMetro', card:'austin', name:'Austin', pt:PT.aus, dx:-16, dy:10, anchor:'end', live:[{t:'CapMetro Austin', s:'austin'}]},
-  { id:'mia', ag:'Miami-Dade Transit', card:'miami', name:'Miami', pt:PT.mia, dx:-16, dy:6, anchor:'end', live:[{t:'Miami', s:'miami'}]},
+  { id:'mia', ag:'Miami-Dade Transit & Tri-Rail', card:'miami', name:'Miami Metro Area', pt:PT.mia, dx:-16, dy:6, anchor:'end', live:[{t:'Miami Metro Area', s:'miami'}]},
   { id:'ak', ag:'Alaska Railroad', card:'alaska-railroad', name:'Alaska', pt:PT.ak, dx:18, dy:6, anchor:'start', live:[{t:'Alaska Railroad', s:'alaska-railroad'}]},
   { id:'tor', ag:'TTC, GO Transit & UP Express', ca:1, card:'toronto', name:'Toronto', pt:PT.tor, dx:-16, dy:-12, anchor:'end', live:[{t:'Toronto', s:'toronto'}]},
   { id:'mtl', ag:'STM, REM & exo', ca:1, card:'montreal', name:'Montréal', pt:PT.mtl, dx:16, dy:-8, anchor:'start', live:[{t:'Montréal', s:'montreal'}]},
@@ -345,8 +348,8 @@ const REGIONS = [
   { id:'nor', ag:'Hampton Roads Transit', card:'norfolk-tide', name:'Norfolk', pt:PT.nor, dx:16, dy:10, anchor:'start', live:[{t:'Norfolk Tide', s:'norfolk-tide'}]},
   { id:'hnl', ag:'Skyline (HART)', card:'honolulu', name:'Honolulu', pt:PT.hnl, dx:18, dy:6, anchor:'start', live:[{t:'Honolulu Skyline', s:'honolulu'}]},
   { id:'stl', ag:'Metro Transit St. Louis', card:'st-louis', name:'St. Louis', pt:PT.stl, dx:-16, dy:-10, anchor:'end', live:[{t:'St. Louis Metrolink', s:'st-louis'}]},
-  { id:'abq', ag:'ABQ RIDE', card:'abq-ride', name:'Albuquerque', pt:PT.abq, dx:18, dy:6, anchor:'start', live:[{t:'ABQ RIDE', s:'abq-ride'}]},
-  { id:'mad', ag:'Metro Transit', card:'madison-brt', name:'Madison', pt:PT.mad, dx:-16, dy:-10, anchor:'end', live:[{t:'Madison BRT', s:'madison-brt'}]},
+  { id:'abq', ag:'ABQ RIDE & Rail Runner', card:'abq-ride', name:'Albuquerque Metro Area', pt:PT.abq, dx:18, dy:6, anchor:'start', live:[{t:'Albuquerque Metro Area', s:'abq-ride'}]},
+  { id:'mad', bus:1, ag:'Metro Transit', card:'madison-brt', name:'Madison', pt:PT.mad, dx:-16, dy:-10, anchor:'end', live:[{t:'Madison BRT', s:'madison-brt'}]},
   { id:'sj', ag:'Tren Urbano (ATI)', card:'san-juan', name:'San Juan', pt:PT.sj, dx:0, dy:34, anchor:'middle', live:[{t:'Tren Urbano', s:'san-juan'}]},
   { id:'kc', ag:'KC Streetcar & RideKC', card:'kansas-city', name:'Kansas City', pt:PT.kc, dx:-16, dy:-12, anchor:'end', live:[{t:'Kansas City Streetcar', s:'kansas-city'}]},
   { id:'nola', ag:'New Orleans RTA', card:'new-orleans', name:'New Orleans', pt:PT.nola, dx:18, dy:6, anchor:'start', live:[{t:'New Orleans RTA', s:'new-orleans'}]},
@@ -354,7 +357,7 @@ const REGIONS = [
   { id:'mke', ag:'The Hop', card:'milwaukee', name:'Milwaukee', pt:PT.mke, dx:0, dy:-16, anchor:'middle', live:[{t:'Milwaukee Streetcar', s:'milwaukee'}]},
   { id:'cvg', ag:'Cincinnati Connector', card:'cincinnati', name:'Cincinnati', pt:PT.cvg, dx:-16, dy:12, anchor:'end', live:[{t:'Cincinnati Streetcar', s:'cincinnati'}]},
   { id:'jax', ag:'JTA Skyway & First Coast Flyer', card:'jacksonville', name:'Jacksonville', pt:PT.jax, dx:18, dy:6, anchor:'start', live:[{t:'Jacksonville Skyway & BRT', s:'jacksonville'}]},
-  { id:'alb', ag:'CDTA BusPlus', card:'albany', name:'Albany', pt:PT.alb, dx:0, dy:-16, anchor:'middle', live:[{t:'Albany BusPlus', s:'albany'}]},
+  { id:'alb', bus:1, ag:'CDTA BusPlus', card:'albany', name:'Albany', pt:PT.alb, dx:0, dy:-16, anchor:'middle', live:[{t:'Albany BusPlus', s:'albany'}]},
   { id:'sea', ag:'Sound Transit', card:'sound-transit', name:'Seattle', pt:PT.sea, dx:18, dy:6, anchor:'start', live:[{t:'Sound Transit', s:'sound-transit'}]}
 ];
 
@@ -557,7 +560,7 @@ const toggle = r => current===r.id ? close() : open(r);
 /* pins */
 REGIONS.forEach(r=>{
   const [x,y]=r.pt;
-  const g=sv('g',{class:'pin',role:'button',tabindex:'0','aria-pressed':'false','aria-label':r.name});
+  const g=sv('g',{class:'pin'+(r.bus?' bo':''),role:'button',tabindex:'0','aria-pressed':'false','aria-label':r.name});
   g.append(sv('circle',{cx:x,cy:y,r:15,fill:'transparent'}), sv('circle',{class:'ring',cx:x,cy:y,r:0}), sv('circle',{class:'dot',cx:x,cy:y,r:10}));
   const t=sv('text',{x:x+r.dx,y:y+r.dy,'text-anchor':r.anchor}); t.textContent=r.name; $('#plabels').append(t); plab[r.id]=t;
   const flags=new Set(), flag=(k,on)=>{on?flags.add(k):flags.delete(k); t.classList.toggle('on',flags.size>0)}; g._flag=flag;

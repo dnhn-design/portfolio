@@ -140,6 +140,7 @@ button.sbg:hover,button.sbg.hl{color:var(--live)}
 .hub,.kid{--s:30px;position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s)/-2);border-radius:50%;pointer-events:auto;display:block;background:var(--accent)}
 .hub{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--accent);opacity:0;transition:opacity .3s}
 #kids.out .hub{opacity:1}
+#kids.out .hub.hid{opacity:0}
 .kid{box-shadow:0 0 0 3px var(--bg);transform:translate(var(--fx),var(--fy)) scale(.3);opacity:0;transition:transform .6s cubic-bezier(.2,.8,.2,1) var(--d,0s),opacity .3s var(--d,0s)}
 .kid.lv{background:var(--live)}
 .kid.bo,.kid.bo.lv{background:transparent;box-shadow:inset 0 0 0 7px var(--live),0 0 0 3px var(--bg)}
@@ -317,7 +318,7 @@ const REGIONS = [
     live:[],
     /* items tied to a specific place: they get their own dots when the map zooms in */
     sub:[
-      {t:'NYC SBS Buses', s:'midtown-bus', bus:1, pt:[867.6,191.6]},
+      {t:'NYC SBS Buses', s:'midtown-bus', bus:1, pt:PT.nyc},
       {t:'NYC Subway', s:'nyc-subway', pt:PT.subway},
       {t:'NJ Transit', s:'nj-transit', outline:'nj-transit', pt:PT.nj},
       {t:'Metro-North', s:'metro-north', outline:'metro-north', pt:PT.mnr},
@@ -468,7 +469,7 @@ function splitOut(r,v){
   kids.replaceChildren();
   const [hx,hy]=toScreen(r.pt,v);
   const hub=el('button',{type:'button',class:'hub','aria-label':'Close '+r.name});
-  hub.style.left=hx+'px'; hub.style.top=hy+'px'; hub.addEventListener('click',close); kids.append(hub);
+  hub.style.left=hx+'px'; hub.style.top=hy+'px'; if(r.sub.some(it=>it.pt===r.pt)) hub.classList.add('hid'); hub.addEventListener('click',close); kids.append(hub);
   r.sub.forEach((it,i)=>{
     const [x,y]=toScreen(it.pt,v);
     const a=el('a',{class:'kid'+(it.s?' lv':'')+(it.bus?' bo':''),href:hrefOf(it),target:'_blank',rel:'noopener','aria-label':it.t});

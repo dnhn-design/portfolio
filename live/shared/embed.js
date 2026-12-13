@@ -30,7 +30,7 @@
   /* ---- running list grouped by line ---- */
   const CHEV = '<svg viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const folded = new Set(); let busy = false, obs = null;
-  function lineOf(row) { const n = row.querySelector('.ln') || row.querySelector('.rt'); return n ? n.textContent.split(' · ')[0].trim() : ''; }
+  function lineOf(row) { const n = row.querySelector(':scope > .ln') || row.querySelector(':scope > .rt') || row.querySelector('.ln') || row.querySelector('.rt'); return n ? n.textContent.split(' · ')[0].trim() : ''; }
   function regroup(list) {
     if (busy) return; busy = true;
     try {

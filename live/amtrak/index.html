@@ -172,7 +172,7 @@ const DATES={};
   S.day='d0';
 })();
 function runsOn(tr,date){
-  const [mask,a,b,ex]=tr.svc;if(date<a||date>b)return false;if(ex&&ex.includes(date))return false;
+  const mask=tr.svc[0];   /* weekday pattern only: the feed's start/end dates and holiday exceptions are ignored, so the regular weekday/weekend schedule runs every day, past the feed's end too */
   const idx=(new Date(date*864e5).getUTCDay()+6)%7;return ((mask>>(6-idx))&1)===1;
 }
 for(const tr of trips){tr.run={};for(const k of Object.keys(DATES))tr.run[k]=[0,1,2].map(j=>runsOn(tr,DATES[k]-j));}

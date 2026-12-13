@@ -318,6 +318,7 @@ const REGIONS = [
     /* items tied to a specific place: they get their own dots when the map zooms in */
     sub:[
       {t:'NYC SBS Buses', s:'midtown-bus', bus:1, pt:PT.nyc},
+      {t:'NYC Area Ferries', s:'nyc-ferry', pt:[871.5,186.8]},
       {t:'NYC Subway', s:'nyc-subway', pt:PT.subway},
       {t:'NJ Transit', s:'nj-transit', outline:'nj-transit', pt:PT.nj},
       {t:'Metro-North', s:'metro-north', outline:'metro-north', pt:PT.mnr},
@@ -494,7 +495,7 @@ function go(e,slug){                      // plain clicks open in-page; modified
   if(e.metaKey||e.ctrlKey||e.shiftKey||e.button===1) return;
   e.preventDefault(); hideTip(); const m=LIVEMETA[slug]; openLive(slug,m.pt,m.ret);
 }
-const CITY_OF={'nyc-subway':'New York City','midtown-bus':'New York City','nj-transit':'New Jersey','metro-north':'Hudson Valley','lirr':'Long Island','nice-bus':'Nassau County','ct-rail':'Connecticut',amtrak:'United States'};
+const CITY_OF={'nyc-subway':'New York City','midtown-bus':'New York City','nyc-ferry':'New York City','nj-transit':'New Jersey','metro-north':'Hudson Valley','lirr':'Long Island','nice-bus':'Nassau County','ct-rail':'Connecticut',amtrak:'United States'};
 function openLive(slug,pt,ret,instant){
   if(live) return;
   live={slug,ret};
@@ -685,12 +686,12 @@ REGIONS.forEach(r=>{
   /* every row: main = city (or place), sub = transit agency */
   list.append(row('amtrak','United States','Amtrak',null));
   const nyc=REGIONS.find(r=>r.id==='nyc');
-  const head=el('button',{type:'button',class:'sbr sbx','aria-expanded':'false'},[el('i'),el('span',{class:'nm'},[document.createTextNode('New York Area'),el('small',{text:'Subway, commuter rail & buses'})])]);
+  const head=el('button',{type:'button',class:'sbr sbx','aria-expanded':'false'},[el('i'),el('span',{class:'nm'},[document.createTextNode('New York Area'),el('small',{text:'Subway, commuter rail, buses & ferries'})])]);
   head.insertAdjacentHTML('beforeend','<svg viewBox="0 0 12 12"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>');
   head.addEventListener('click',()=>toggle(nyc));
   head.addEventListener('mouseenter',()=>hl('nyc',true)); head.addEventListener('mouseleave',()=>hl('nyc',false));
   rowOf.nyc=head;
-  const NYC_ROWS={'nyc-subway':['New York City','MTA Subway & PATH'],'midtown-bus':['New York City','MTA Select Bus Service'],'nj-transit':['New Jersey','NJ Transit'],'metro-north':['Hudson Valley','MTA Metro-North Railroad'],'lirr':['Long Island','MTA Long Island Rail Road'],'nice-bus':['Nassau County','NICE Bus'],'ct-rail':['Connecticut','CTrail & CTtransit']};
+  const NYC_ROWS={'nyc-subway':['New York City','MTA Subway & PATH'],'midtown-bus':['New York City','MTA Select Bus Service'],'nyc-ferry':['New York City','NYC Ferry, NY Waterway & SI Ferry'],'nj-transit':['New Jersey','NJ Transit'],'metro-north':['Hudson Valley','MTA Metro-North Railroad'],'lirr':['Long Island','MTA Long Island Rail Road'],'nice-bus':['Nassau County','NICE Bus'],'ct-rail':['Connecticut','CTrail & CTtransit']};
   const sub=el('div',{class:'sbsub',hidden:''});
   Object.keys(NYC_ROWS).forEach(sl=>sub.append(row(sl,NYC_ROWS[sl][0],NYC_ROWS[sl][1],'nyc',true)));
   onSel=()=>{ const o=current==='nyc'; head.setAttribute('aria-expanded',String(o)); sub.hidden=!o; };   // the list opens while the NYC dot is split

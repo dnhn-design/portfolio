@@ -172,8 +172,12 @@ const DATES={};
   for(let i=0;i<7;i++)DATES['d'+i]=today+i;      // today and the next six days: long-distance trains (Sunset Limited, Cardinal...) don't run every day
   S.day='d0';
 })();
+const FIXED_HOL=new Set(['12-24','12-25','12-26','12-31','01-01']);
+const mdOf=n=>new Date(n*864e5).toISOString().slice(5,10);
 function runsOn(tr,date){
-  const [mask,a,b,ex]=tr.svc;if(date<=D.fe){if(date<a||date>b)return false;if(ex&&ex.includes(date))return false;}   /* inside the feed's dates: exact calendar. Past the feed's end: just the regular weekday pattern, so the map keeps showing the usual schedule */
+  const [mask,a,b,ex]=tr.svc;
+  if(date<=D.fe){if(date<a||date>b)return false;if(ex&&ex.includes(date))return false;}   /* inside the feed's dates: exact calendar */
+  else if(ex&&FIXED_HOL.has(mdOf(date))&&ex.some(e=>mdOf(e)===mdOf(date)))return false;   /* past the feed's end: the regular weekday pattern, minus the feed's cancellations on fixed annual holidays (Dec 24/25/26/31, Jan 1) */
   const idx=(new Date(date*864e5).getUTCDay()+6)%7;return ((mask>>(6-idx))&1)===1;
 }
 for(const tr of trips){tr.run={};for(const k of Object.keys(DATES))tr.run[k]=[0,1,2].map(j=>runsOn(tr,DATES[k]-j));}

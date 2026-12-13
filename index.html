@@ -378,7 +378,7 @@ const REGIONS = [
 
 
 /* where each live map belongs on the map (camera target) and which city view to return to */
-const LIVEMETA={amtrak:{t:'Amtrak live map',n:'Amtrak',pt:null,ret:null}};
+const LIVEMETA={amtrak:{t:'Amtrak live map',n:'Amtrak',pt:null,ret:null},'via-rail':{t:'VIA Rail live map',n:'VIA Rail',pt:null,ret:null}};
 REGIONS.forEach(r=>{
   r.live.forEach(l=>LIVEMETA[l.s]={t:l.t+' live map',n:l.t,pt:r.pt,ret:r});
   (r.sub||[]).forEach(it=>{ if(it.s) LIVEMETA[it.s]={t:it.t+' live map',n:it.t,pt:it.pt,ret:r}; });
@@ -504,7 +504,7 @@ function go(e,slug){                      // plain clicks open in-page; modified
   if(e.metaKey||e.ctrlKey||e.shiftKey||e.button===1) return;
   e.preventDefault(); hideTip(); const m=LIVEMETA[slug]; openLive(slug,m.pt,m.ret);
 }
-const CITY_OF={'nyc-subway':'New York City','midtown-bus':'New York City','nyc-ferry':'New York City','nj-transit':'New Jersey','metro-north':'Hudson Valley','lirr':'Long Island','nice-bus':'Nassau County','ct-rail':'Connecticut',amtrak:'United States'};
+const CITY_OF={'nyc-subway':'New York City','midtown-bus':'New York City','nyc-ferry':'New York City','nj-transit':'New Jersey','metro-north':'Hudson Valley','lirr':'Long Island','nice-bus':'Nassau County','ct-rail':'Connecticut',amtrak:'United States','via-rail':'Canada'};
 function openLive(slug,pt,ret,instant){
   if(live) return;
   live={slug,ret};
@@ -694,6 +694,7 @@ REGIONS.forEach(r=>{
   }
   /* every row: main = city (or place), sub = transit agency */
   list.append(row('amtrak','United States','Amtrak',null));
+  list.append(row('via-rail','Canada','VIA Rail',null,false,true));
   const nyc=REGIONS.find(r=>r.id==='nyc');
   const head=el('button',{type:'button',class:'sbr sbx','aria-expanded':'false'},[el('i'),el('span',{class:'nm'},[document.createTextNode('New York Area'),el('small',{text:'Subway, commuter rail, buses & ferries'})])]);
   head.insertAdjacentHTML('beforeend','<svg viewBox="0 0 12 12"><path d="M2.5 4.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>');

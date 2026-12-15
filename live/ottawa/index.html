@@ -189,8 +189,8 @@ const LG = D.lg, LGK = Object.keys(LG);
 const MUNI = {"1": "Ottawa", "2": "Gatineau"};
 const WATER = [["Ottawa River", -75.78, 45.455], ["Rideau River", -75.675, 45.36]];
 const THEMES = {
-  dark: { bg: '#0a0d13', land: 'rgba(150,170,200,0.08)', coast: 'rgba(130,150,180,0.28)', shore: 'rgba(150,175,215,0.55)', ghost: [130, 150, 180], cname: 'rgba(140,155,180,0.3)', halo: 'rgba(10,13,19,0.94)', txt: 'rgba(232,238,247,0.96)', dimLine: 'rgba(120,135,160,0.16)', light: false },
-  light: { bg: '#eef1f6', land: 'rgba(255,255,255,0.95)', coast: 'rgba(90,105,130,0.34)', shore: 'rgba(70,100,150,0.6)', ghost: [80, 95, 120], cname: 'rgba(80,95,120,0.5)', halo: 'rgba(246,248,251,0.95)', txt: 'rgba(23,32,44,0.96)', dimLine: 'rgba(90,105,130,0.18)', light: true }
+  dark: { bg: '#0a0d13', land: 'rgba(150,170,200,0.08)', coast: 'rgba(130,150,180,0.18)', shore: 'rgba(150,175,215,0.30)', ghost: [130, 150, 180], cname: 'rgba(140,155,180,0.3)', halo: 'rgba(10,13,19,0.94)', txt: 'rgba(232,238,247,0.96)', dimLine: 'rgba(120,135,160,0.16)', light: false },
+  light: { bg: '#eef1f6', land: 'rgba(255,255,255,0.95)', coast: 'rgba(90,105,130,0.22)', shore: 'rgba(70,100,150,0.34)', ghost: [80, 95, 120], cname: 'rgba(80,95,120,0.5)', halo: 'rgba(246,248,251,0.95)', txt: 'rgba(23,32,44,0.96)', dimLine: 'rgba(90,105,130,0.18)', light: true }
 };
 let TH = THEMES.dark;
 function shade(h, f) { const n = parseInt(h.slice(1), 16); const c = (s) => Math.round(((n >> s) & 255) * f).toString(16).padStart(2, '0'); return '#' + c(16) + c(8) + c(0); }

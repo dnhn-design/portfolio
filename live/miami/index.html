@@ -441,6 +441,14 @@ function drawBase() {
     g.strokeStyle = hexA(COL[gi], faded ? 0.10 : gi === BUSG ? (view_ === 'light' ? 0.55 : 0.46) : 0.62);
     g.lineWidth = lw(faded ? 1.4 : gi === BUSG ? 1.3 : 2.0); g.stroke();
   }
+  if (!dim && !fd(BUSG)) { // South Dade Transitway (601 Metro Express + 602 Local): highlighted BRT trunk
+    const tr = []; shapeList.forEach((si) => { const rs = shapeRoutes.get(si); if (rs && [...rs].some((i) => routes[i].s === '601' || routes[i].s === '602')) tr.push(shapes[si]); });
+    if (tr.length) {
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); tr.forEach((q) => path(g, q)); g.strokeStyle = view_ === 'light' ? 'rgba(15,138,116,.22)' : 'rgba(45,212,176,.20)'; g.lineWidth = lw(7); g.stroke();
+      g.beginPath(); tr.forEach((q) => path(g, q)); g.strokeStyle = view_ === 'light' ? '#0f8a74' : '#2dd4b0'; g.lineWidth = lw(2.6); g.stroke();
+    }
+  }
   if (!dim && !fd(GI.org) && !fd(GI.grn)) { // trunk shared by both Metrorail lines: Orange with a dashed Green overlay
     g.beginPath(); ovl.forEach((q) => path(g, q)); g.strokeStyle = hexA(COL[GI.grn], 0.85); g.lineWidth = lw(2.0); g.setLineDash([7, 7]); g.lineCap = 'butt'; g.stroke(); g.setLineDash([]); g.lineCap = 'round';
   }

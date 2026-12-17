@@ -16,7 +16,9 @@
     '.lgh .lgn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.lgh .lgc{font-weight:500;opacity:.75;font-variant-numeric:tabular-nums}',
     '.lgb[hidden]{display:none}',
-    '.lgdup .ln{display:none}'
+    '.lgdup .ln{display:none}',
+    /* phone: just the route map on top and the running list below; the Focus key stays out of the way */
+    '@media (max-width:820px){#legend,#key{display:none!important}}'
   ].join('\n');
   const st = document.createElement('style'); st.textContent = css; (document.head || root).appendChild(st);
 

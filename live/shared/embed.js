@@ -18,7 +18,7 @@
     '.lgb[hidden]{display:none}',
     '.lgdup .ln{display:none}',
     /* phone: just the route map on top and the running list below; the Focus key stays out of the way */
-    '@media (max-width:820px){#legend,#key{display:none!important}}'
+    '@media (max-width:820px),(max-height:500px){#legend,#key{display:none!important}}'
   ].join('\n');
   const st = document.createElement('style'); st.textContent = css; (document.head || root).appendChild(st);
 

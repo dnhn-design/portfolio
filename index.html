@@ -13,7 +13,7 @@
 (function(){var t=null;try{t=localStorage.getItem('theme')}catch(e){}
 if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
 document.documentElement.dataset.theme=t;
-try{var sbs=localStorage.getItem('sb');if(sbs!=='0'&&innerWidth>900)document.documentElement.classList.add('sb-open')}catch(e){if(innerWidth>900)document.documentElement.classList.add('sb-open')}
+try{var sbs=localStorage.getItem('sb');if(sbs!=='0'&&(innerWidth>900||(innerWidth>700&&innerHeight<=500)))document.documentElement.classList.add('sb-open')}catch(e){if(innerWidth>900||(innerWidth>700&&innerHeight<=500))document.documentElement.classList.add('sb-open')}
 var H=document.documentElement,rm=matchMedia('(prefers-reduced-motion: reduce)').matches,sp=!location.hash.slice(1);
 if(!rm)H.classList.add('intro');
 if(sp)H.classList.add('splash');
@@ -253,6 +253,7 @@ body.live .brand{cursor:pointer}
 .fcbg{position:absolute;inset:0;background:var(--bg);opacity:0;transition:opacity .45s}
 #fc.open .fcbg{opacity:.97}
 body.live #fc{opacity:0;visibility:hidden;pointer-events:none}
+@media (max-height:500px){body:not(.live) #fc,body:not(.live) #cards{display:none}}
 .fcard{position:absolute;left:0;top:0;border-radius:21px;transform-style:preserve-3d;will-change:transform;pointer-events:auto;
   box-shadow:0 1px 2px var(--shadow-soft),0 10px 26px -8px var(--shadow);cursor:pointer;outline:none;user-select:none;-webkit-user-select:none}
 .fcard img{position:absolute;left:0;top:0;display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;border-radius:inherit;backface-visibility:hidden;-webkit-backface-visibility:hidden}
@@ -323,7 +324,7 @@ function fareStack(ids,cw,up,ph,mode,side){      // up: the panel hangs above it
     im.style.width=w.toFixed(1)+'px'; im.style.height=h.toFixed(1)+'px'; im.style.setProperty('--i',i);
     const jit=(((i*37)%7)-3)*.8;
     if(front){
-      const dir=side==='r'?-1:1, x=side==='r'?cw+16-20-i*L*.3:20+i*L*.3, r=dir*(-12+i*8)+jit;
+      const dir=side==='r'?-1:1, x=side==='r'?cw+16-20-i*L*(n>1?.5:.3):20+i*L*(n>1?.5:.3), r=dir*(-12+i*8)+jit;
       im.style.left=x.toFixed(1)+'px'; im.style.top=up?'100%':'0'; im.style.marginLeft=(-w/2).toFixed(1)+'px'; im.style.marginTop=(-h/2+(up?4:-4)).toFixed(1)+'px';
       im.style.setProperty('--r',r.toFixed(1)+'deg'); im.style.setProperty('--sl',(up?22:-22)+'px'); im.style.zIndex=n-i;
     }else{
@@ -488,7 +489,7 @@ function hideCard(){
 /* the card hangs below its dot, or above it when there is no room below; the gap from the dot's edge is the same either way */
 const CARD_GAP=14, DOT_R=13;
 function showCard(r,v){
-  if(!r.card) return;
+  if(!r.card||matchMedia('(max-width:700px),(max-height:500px)').matches) return;   /* phones: zoom only, no hover-style card */
   const [x,y]=toScreen(r.pt,v), rect=wrap.getBoundingClientRect();
   const only=r.live.length===1?LIVE(r.live[0].s):null;
   const c=el(only?'a':'div',{class:'card'},[el('img',{class:'ol',src:OUTLINE(r.card),alt:only?r.name+' live map':r.name})]);
@@ -609,7 +610,7 @@ REGIONS.forEach(r=>{
   const flags=new Set(), flag=(k,on)=>{on?flags.add(k):flags.delete(k); t.classList.toggle('on',flags.size>0)}; g._flag=flag;
   g.addEventListener('mouseenter',()=>flag('h',true)); g.addEventListener('mouseleave',()=>flag('h',false));
   g.addEventListener('focus',()=>flag('f',g.matches(':focus-visible'))); g.addEventListener('blur',()=>flag('f',false));
-  g.addEventListener('click',e=>{e.stopPropagation(); if(window.__pinTap&&matchMedia('(max-width:700px)').matches&&window.__pinTap(r.id)) return; toggle(r)});
+  g.addEventListener('click',e=>{e.stopPropagation(); if(window.__pinTap) window.__pinTap(r.id); toggle(r)});
   g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle(r)}});
   if(r.ca) g.classList.add('ca'); g.dataset.x=x; $('#pins').append(g); pins[r.id]=g;
 });
@@ -738,7 +739,7 @@ REGIONS.forEach(r=>{
   const crow=r=>row(r.live[0].s,r.name,r.ag||r.live[0].t,r.id,false,!!r.ca);
   grp('Canada');
   REGIONS.filter(r=>r.ca).sort(byName).forEach(r=>list.append(crow(r)));
-  grp('Cities');
+  grp('U.S. Cities');
   REGIONS.filter(r=>!r.ca).sort(byName).forEach(r=>{ if(r.id==='nyc'){ list.append(head); list.append(sub); } else list.append(crow(r)); });
   /* ----- search: filters the roster by city / agency; the best match is lit at the top (and its dot on the map) ----- */
   const norm=t=>(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -769,8 +770,9 @@ REGIONS.forEach(r=>{
   }
   /* phone: the map is only a small picture, so a tap on a dot jumps to that city in the list instead of opening a card */
   window.__pinTap=id=>{ const r=rowOf[id]; if(!r) return false;
+    if(!matchMedia('(max-width:700px)').matches) return false;
     if(qIn.value){ qIn.value=''; runSearch(); }
-    r.scrollIntoView({block:'center',behavior:'smooth'}); r.classList.add('hl'); setTimeout(()=>r.classList.remove('hl'),1800); return true; };
+    r.scrollIntoView({block:'center',behavior:'smooth'}); r.classList.add('hl'); setTimeout(()=>r.classList.remove('hl'),1800); return false; };
   qIn.addEventListener('input',runSearch);
   qIn.addEventListener('keydown',e=>{
     if(e.key==='Enter'){ const a=res.querySelector('a.sbr'); if(a){ e.preventDefault(); a.click(); } }

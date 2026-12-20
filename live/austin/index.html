@@ -419,7 +419,7 @@ function drawBase() {
   {
     stations.forEach((s) => {
       const x = SX(s.X), y = SY(s.Y); s.sx = x; s.sy = y;
-      if (!inSel(s.routes) || !s.keep || (!dim && !Labels.keep(s, stations, Labels.lvl(zf(), false))) || x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
+      if (!inSel(s.routes) || !s.keep || (!dim && !Labels.keep(s, stations, Labels.lvl(zf(), false, true))) || x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
       const c = gc(s.g), r = (s.rail ? 3.4 : 2.4) + Math.max(0, z) * 0.45;
       g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = P.ringBg; g.fill(); g.lineWidth = 1.5; g.strokeStyle = hexA(c, 1); g.stroke(); s.vis = true;
     });

@@ -422,7 +422,7 @@ function drawBase() {
   stations.forEach((s) => {
     const x = SX(s.X), y = SY(s.Y); s.sx = x; s.sy = y; s.vis = false; s.on = !dim || inSel(s.routes);
     if (x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
-    if (!dim && (Labels.faded(s, fd) || !Labels.keep(s, stations, Labels.lvl(zf(), false)))) return;   // nothing selected: dots and names come in progressively as you zoom
+    if (!dim && (Labels.faded(s, fd) || !Labels.keep(s, stations, Labels.lvl(zf(), false, true)))) return;   // nothing selected: dots and names come in progressively as you zoom
     if (!s.on || (s.trol && !s.keep)) return;
     const hot = !!(s.e & 2), col = s.rail ? (lineSel ? lineSel.color : '#c9d3e2') : (hot ? '#f2f5fa' : routes[s.routes[0]].col);
     const zc = s.z && (zonesOn || ((lineSel ? lineSel.set.size : 0) === 1 && routes[[...lineSel.set][0]].s === 'COASTER')) ? ZCOL[+s.z - 1] : null;

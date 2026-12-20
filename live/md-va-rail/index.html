@@ -386,7 +386,7 @@ function drawBase() {
   {
     stations.forEach((s) => {
       const x = s.sx, y = s.sy;
-      if (!inSel(s.routes) || (!dim && !Labels.keep(s, stations, Labels.lvl(zf(), false))) || x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
+      if (!inSel(s.routes) || (!dim && !Labels.keep(s, stations, Labels.lvl(zf(), false, true))) || x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
       const col = s.rail ? '#e9eef6' : routes[s.routes[0]].c, r = (s.rail ? 3.4 : 3) + Math.max(0, z) * 0.5;
       g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = BG; g.fill();
       g.lineWidth = 1.6; g.strokeStyle = hexA(col, 1); g.stroke(); s.vis = true;

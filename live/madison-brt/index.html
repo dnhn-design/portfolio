@@ -361,7 +361,7 @@ function drawBase() {
     stations.forEach((s) => {
       s.sx = SX(s.X); s.sy = SY(s.Y);
       if (!s.on || s.sx < -10 || s.sx > W + 10 || s.sy < -10 || s.sy > H + 10) return;
-      if (!dim && !Labels.keep(s, stations, Labels.lvl(zf(), false))) return;
+      if (!dim && !Labels.keep(s, stations, Labels.lvl(zf(), false, true))) return;
       const isB = s.brt && (!lineSel || lineSel.set.has(0));
       if (!isB && !s.keep) return; // dense street running: only terminals and transfers
       const col = RC[isB ? 0 : lineSel ? s.routes.find((r) => lineSel.set.has(r)) : s.routes[0]];

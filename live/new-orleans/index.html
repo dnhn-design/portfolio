@@ -417,7 +417,7 @@ function drawBase() {
   // station dots: only for the highlighted line, and only terminals and transfers
   stations.forEach((s) => {
     const x = SX(s.X), y = SY(s.Y); s.sx = x; s.sy = y; s.vis = false; s.on = inSel(s.routes);
-    if (!s.on || !s.keep || (!dim && !Labels.keep(s, stations, Labels.lvl(zf(), false))) || x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
+    if (!s.on || !s.keep || (!dim && !Labels.keep(s, stations, Labels.lvl(zf(), false, true))) || x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
     g.beginPath(); g.arc(x, y, 3 + Math.max(0, z) * 0.4, 0, 7); g.fillStyle = P.bg; g.fill(); g.lineWidth = 1.5; g.strokeStyle = hexA(col(lineSel ? s.routes.find((r) => lineSel.set.has(r)) : s.routes[0]), 1); g.stroke(); s.vis = true;
   });
   drawLabels(g);

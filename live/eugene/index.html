@@ -309,8 +309,8 @@ function fitTo(bb) {
   view.cx = (bb[0] + bb[1]) / 2; view.cy = (bb[2] + bb[3]) / 2; view.s = Math.min(W / dx, H / dy);
 }
 let sMin = 0;
-const clipS = () => Math.max(W / (mx(D.bbox[2]) - mx(D.bbox[0])), H / (my(D.bbox[1]) - my(D.bbox[3]))) * 1.03;
-function clampView() { if (view.s < clipS()) view.s = clipS(); const hw = W / 2 / view.s, hh = H / 2 / view.s, a = mx(D.bbox[0]) + hw, b = mx(D.bbox[2]) - hw, c = my(D.bbox[3]) + hh, d = my(D.bbox[1]) - hh; view.cx = Math.min(Math.max(view.cx, a), Math.max(a, b)); view.cy = Math.min(Math.max(view.cy, c), Math.max(c, d)); }
+const clipS = () => Math.min(W / (mx(D.bbox[2]) - mx(D.bbox[0])), H / (my(D.bbox[1]) - my(D.bbox[3]))) * 0.9;
+function clampView() { if (view.s < clipS()) view.s = clipS(); const hw = W / 2 / view.s, hh = H / 2 / view.s, a = mx(D.bbox[0]) + hw, b = mx(D.bbox[2]) - hw, c = my(D.bbox[3]) + hh, d = my(D.bbox[1]) - hh; view.cx = a > b ? (a + b) / 2 : Math.min(Math.max(view.cx, a), b); view.cy = c > d ? (c + d) / 2 : Math.min(Math.max(view.cy, c), d); }
 function fit() { fitTo(bboxOf(isCore)); s0 = view.s; const s = view.s; fitTo(bboxOf()); sMin = Math.min(s * 0.5, view.s * 0.85); view.s = s; const bb = bboxOf(isCore); view.cx = (bb[0] + bb[1]) / 2; view.cy = (bb[2] + bb[3]) / 2; clampView(); }
 function fitAll() { userMoved = true; fitTo(bboxOf()); baseDirty = true; }
 function resize() {
@@ -417,7 +417,7 @@ function drawBase() {
     if (x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
     const a = !s.on ? 0.25 : (!dim && [...s.gs].every(fd)) ? 0.18 : 1, c = col(GROUPS[s.g].c);
     if (s.m === 'bus') {
-      if (!((dim || Labels.keep(s, stations, Labels.lvl(zf(), false))) && s.on && s.keep)) return;
+      if (!((dim || Labels.keep(s, stations, Labels.lvl(zf(), false, true))) && s.on && s.keep)) return;
       g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fillStyle = TH.bg; g.fill(); g.lineWidth = 1.4; g.strokeStyle = hexA(col(routes[s.routes.find(inSel) ?? s.routes[0]].col), 0.95); g.stroke(); s.vis = true; return;
     }
     const r = (s.on && dim ? 4 : 3.2) + Math.max(0, z) * 0.5;

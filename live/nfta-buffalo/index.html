@@ -473,7 +473,7 @@ function drawBase() {
   stations.forEach((s) => {
     const x = SX(s.X), y = SY(s.Y); s.sx = x; s.sy = y; s.vis = false; s.on = inSel(s.routes);
     if (!s.on || x < -10 || x > W + 10 || y < -10 || y > H + 10) return;
-    if (!dim && !Labels.keep(s, stations, Labels.lvl(zf(), false))) return;
+    if (!dim && !Labels.keep(s, stations, Labels.lvl(zf(), false, true))) return;
     const col = gcol(s.g);
     if (s.rail) {
       const r = 3.3 + Math.max(0, z) * 0.5;

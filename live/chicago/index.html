@@ -454,7 +454,7 @@ function drawBase() {
     const addSegs = (P) => { for (let i = 1; i < P.X.length; i++) { const ax = SX(P.X[i - 1]), ay = SY(P.Y[i - 1]), bx = SX(P.X[i]), by = SY(P.Y[i]); if (Math.max(ax, bx) < -30 || Math.min(ax, bx) > W + 30 || Math.max(ay, by) < -30 || Math.min(ay, by) > H + 30) continue; segs.push(ax, ay, bx, by); } };
     shapeRoutes.forEach((rs, si) => { if (inSel(rs)) addSegs(shapes[si]); });
     g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    const boxes = [], sslOn = emph === 'ssl' || (!!lineSel && lineSel.g >= 9), zz = sslOn ? Math.max(4, Labels.lvl(zf(), false)) : Labels.lvl(zf(), !!lineSel), kl = sslOn ? stations.filter((q) => q.gs.some((x) => x >= 9)) : stations; Labels.begin(stations);
+    const boxes = [], sslOn = emph === 'ssl' || (!!lineSel && lineSel.g >= 9), zz = sslOn ? Math.max(4, Labels.lvl(zf(), false, true)) : Labels.lvl(zf(), !!lineSel), kl = sslOn ? stations.filter((q) => q.gs.some((x) => x >= 9)) : stations; Labels.begin(stations);
     stations.forEach((s) => {
       if (!s.vis || !s.on) return; if (!(Labels.keep(s, kl, zz) && !(!lineSel && Labels.faded(s, fd)))) return;
       const name = s.n; g.font = (s.rail ? '500 ' : '400 ') + Labels.px(zz) + 'px Inter, sans-serif';

@@ -7,7 +7,9 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const L = window.Labels = {};
   /* zoom level used for disclosure: the map's own zoom (log2 of scale over fit scale), a little extra while a line is highlighted */
-  L.lvl = (z, sel) => z + (sel ? 1.3 : 0);
+  /* phones: no progressive disclosure. Station names stay hidden until a line is selected, then every station of that line is named */
+  const PH = matchMedia('(max-width:820px)');
+  L.lvl = (z, sel, dots) => PH.matches && !dots ? (sel ? 4 : -1) : z + (sel ? 1.3 : 0);   // dots: the call is for station dots, which keep their normal zoom rule
   /* share of the stations, most important first, that are named at this level */
   L.frac = (zz) => zz < 0.3 ? 0 : 0.07 + 0.93 * Math.pow(clamp((zz - 0.3) / 3.7, 0, 1), 1.4);
   L.px = (zz) => clamp(10 + zz * 0.55, 10, 12.5);
